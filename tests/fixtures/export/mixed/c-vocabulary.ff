@@ -1,0 +1,8 @@
+document: demo-mixed
+type: vocabulary
+data:
+  language: ind
+  script: latn
+
+=== v1 ===
+halo = hello

@@ -1,0 +1,19 @@
+document: demo-hsk
+type: vocabulary
+description: Mandarin demo with grammar tags, transcriptions and a line without translation
+data:
+  language: cmn
+  script: hans
+translation:
+  language: eng
+  script: latn
+
+=== v01 ===
+你好 {interj} [nǐ hǎo] = hello; hi (greeting)
+的 [de] = of; ~'s (possessive particle)
+们 [-men]
+=== v02 ===
+
+谢谢 {v} = thank you; thanks
+
+了 {} [le] = (completed action marker)

@@ -1,0 +1,14 @@
+type: language
+items:
+  - code: cmn
+    name: Mandarin
+  - code: eng
+    name: English
+  - code: heb
+    name: Hebrew
+  - code: ind
+    name: Indonesian
+  - code: pol
+    name: Polish
+  - code: yue
+    name: Cantonese

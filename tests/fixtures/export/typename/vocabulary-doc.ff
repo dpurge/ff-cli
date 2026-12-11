@@ -1,0 +1,8 @@
+document: vocabulary
+type: vocabulary
+data:
+  language: eng
+  script: latn
+
+=== s1 ===
+word = slowo

@@ -1,0 +1,8 @@
+document: broken
+type: poem
+data:
+  language: heb
+  script: hebr
+
+=== a01 ===
+x = y

@@ -1,0 +1,14 @@
+document: demo-one
+type: vocabulary
+data:
+  language: ind
+  script: latn
+translation:
+  language: eng
+  script: latn
+
+=== s1 ===
+halo = hello
+
+=== s2 ===
+terima kasih = thank you

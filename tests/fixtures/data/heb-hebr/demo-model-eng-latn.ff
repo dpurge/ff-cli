@@ -1,0 +1,13 @@
+document: demo-model
+type: model
+data:
+  language: heb
+  script: hebr
+translation:
+  language: eng
+  script: latn
+
+=== m01 ===
+
+שלום [shalom] = peace; hello (greeting)
+תודה = thanks

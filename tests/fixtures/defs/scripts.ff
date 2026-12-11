@@ -1,0 +1,10 @@
+type: script
+items:
+  - code: hans
+    name: Simplified Han
+  - code: hant
+    name: Traditional Han
+  - code: hebr
+    name: Hebrew
+  - code: latn
+    name: Latin

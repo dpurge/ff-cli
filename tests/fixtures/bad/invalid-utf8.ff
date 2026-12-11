@@ -1,0 +1,9 @@
+document: broken
+type: vocabulary
+description: café
+data:
+  language: heb
+  script: hebr
+
+=== a01 ===
+x = y

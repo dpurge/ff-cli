@@ -1,0 +1,11 @@
+document: demo-multi
+type: vocabulary
+data:
+  language: tur
+  script: latn
+translation:
+  language: pol
+  script: latn
+
+=== s1 ===
+selam = czesc

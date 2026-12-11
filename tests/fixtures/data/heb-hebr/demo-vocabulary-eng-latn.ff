@@ -1,0 +1,18 @@
+document: demo-heb
+type: vocabulary
+description: Hebrew demo
+data:
+  language: heb
+  script: hebr
+translation:
+  language: eng
+  script: latn
+
+=== a01 ===
+
+אוֹמֵר = says
+מֵבִין = understands
+
+=== a02 ===
+
+מִצְטַעֵר = is sorry

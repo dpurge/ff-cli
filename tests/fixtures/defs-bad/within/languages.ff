@@ -1,0 +1,8 @@
+type: language
+items:
+  - code: heb
+    name: Hebrew
+  - code: eng
+    name: English
+  - code: heb
+    name: Hebrew again

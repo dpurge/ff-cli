@@ -1,0 +1,11 @@
+document: demo-tab
+type: vocabulary
+data:
+  language: eng
+  script: latn
+translation:
+  language: pol
+  script: latn
+
+=== t01 ===
+red	car {n} = czerwony	samochod (note	one)

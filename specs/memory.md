@@ -1,0 +1,13 @@
+# Project Memory
+
+<!-- Append-only, one entry per line: `YYYY-MM-DDTHH:MM:SSZ [tag] text`. See the `memory-format` skill. Do not read this file in full — grep it. -->
+
+2026-12-11T18:06:54Z [gotcha] On macOS bash 3.2, `source <(cmd)` silently defines nothing; use `eval "$(cmd)"` (applies to `ff completions bash`).
+2026-12-11T18:06:54Z [gotcha] In zsh an unquoted glob such as `--include=*.ff` in a command fails with "no matches found"; quote it.
+2026-12-11T18:06:54Z [build] `cargo test --locked` and `cargo build --release --locked` in CI require Cargo.lock to be committed.
+2026-12-11T18:06:54Z [env] With rustc 1.97, `cargo init` picks edition 2024.
+2026-12-11T18:06:54Z [domain] `serde_norway::Error::location()` gives the file line of a YAML header error when the header starts on line 1 (src/parse/header.rs).
+2026-12-11T19:41:00Z [decision] Accepted: `ff export` and `ff edit` take the document TYPE (vocabulary, text, dialog, model) as a required first positional, with no default, because the same id normally exists in several types, scripts and translations; several matches use the first by path order and a stderr line names the choice (user decision).
+2026-12-11T19:41:01Z [decision] Accepted: `ff export TYPE` without DOCUMENT exports all matching documents and requires `-o DIR/` (one `<basename of the .ff>.csv` each); stdout and `-o FILE` are exit 2. Only vocabulary and model export; text and dialog have no CSV format. `ff edit` requires DOCUMENT.
+2026-12-11T19:41:02Z [convention] CSV export (src/csv.rs): UTF-8 without BOM, LF, TAB-separated, header Phrase/Grammar/Transcription/Translation/Notes, one `# === <section id> ===` row per section, translations and notes joined with `; `, a TAB inside a field becomes a space, no quoting, model has an empty Grammar. Other export formats must stay consistent.
+2026-12-11T19:41:03Z [convention] Editor resolution order for `ff edit` (src/editor.rs): `--editor`, env `FF_EDITOR`, `editor` in config.toml (string or array), env `VISUAL`, env `EDITOR`, else exit 2. Strings split on ASCII whitespace without quotes; the document path is appended last; `ff edit` never jumps to a section or line.

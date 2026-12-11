@@ -1,0 +1,11 @@
+document: demo-multi
+type: vocabulary
+data:
+  language: tur
+  script: cyrl
+translation:
+  language: eng
+  script: latn
+
+=== s1 ===
+салам = hello

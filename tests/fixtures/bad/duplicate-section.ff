@@ -1,0 +1,12 @@
+document: dup
+type: vocabulary
+data:
+  language: heb
+  script: hebr
+
+=== a01 ===
+x = y
+=== a02 ===
+z = w
+=== a01 ===
+q = r

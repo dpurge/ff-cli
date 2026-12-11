@@ -1,0 +1,14 @@
+document: demo-two
+type: vocabulary
+data:
+  language: ind
+  script: latn
+translation:
+  language: eng
+  script: latn
+
+=== s2 ===
+selamat pagi = good morning
+
+=== s3 ===
+sampai jumpa = goodbye

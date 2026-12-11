@@ -1,0 +1,28 @@
+document: demo-colloquial
+type: dialog
+data:
+  language: yue
+  script: hant
+
+=== 1a ===
+
+# 交際
+
+@Carmen:
+  你好！
+  你叫乜嘢名呀？
+
+@Ben:
+  我叫Ben。
+
+--:
+  （笑）
+
+  真的？
+
+=== 1b ===
+
+# 再見
+
+@Carmen:
+  再見！

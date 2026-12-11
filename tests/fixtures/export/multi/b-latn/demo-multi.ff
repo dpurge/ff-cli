@@ -1,0 +1,11 @@
+document: demo-multi
+type: vocabulary
+data:
+  language: tur
+  script: latn
+translation:
+  language: eng
+  script: latn
+
+=== s1 ===
+selam = hi

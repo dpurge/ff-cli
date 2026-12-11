@@ -1,0 +1,12 @@
+document: model-lines
+type: model
+data:
+  language: cmn
+  script: hans
+translation:
+  language: eng
+  script: latn
+
+=== m01 ===
+你好 {interj} = hello
+再见

@@ -1,0 +1,15 @@
+document: unbalanced
+type: vocabulary
+data:
+  language: cmn
+  script: hans
+translation:
+  language: eng
+  script: latn
+
+=== v01 ===
+你好 {interj = hello
+的 [de = of
+好 {adj} [hǎo] = good
+giả : to pay [=trả]
+hiệu : store, shop [ = sklep

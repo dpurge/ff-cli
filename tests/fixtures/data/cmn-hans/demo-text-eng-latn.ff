@@ -1,0 +1,18 @@
+document: demo-cmn
+type: text
+data:
+  language: cmn
+  script: hans
+translation:
+  language: eng
+  script: latn
+
+=== t01 ===
+# 你好
+
+你好。
+再见。
+=== t02 ===
+# 谢谢
+
+谢谢你。

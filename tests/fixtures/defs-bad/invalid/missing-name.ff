@@ -1,0 +1,5 @@
+type: script
+items:
+  - code: latn
+    name: Latin
+  - code: hebr

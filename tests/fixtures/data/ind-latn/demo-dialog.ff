@@ -1,0 +1,13 @@
+document: demo-ind
+type: dialog
+data:
+  language: ind
+  script: latn
+
+=== d01 ===
+# Greeting
+
+@A:
+  Selamat pagi.
+@B:
+  Pagi.

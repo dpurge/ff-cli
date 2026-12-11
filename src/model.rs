@@ -1,0 +1,262 @@
+use std::fmt;
+use std::path::PathBuf;
+
+use serde::Deserialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum DocType {
+    Vocabulary,
+    Text,
+    Dialog,
+    Model,
+}
+
+impl fmt::Display for DocType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self {
+            DocType::Vocabulary => "vocabulary",
+            DocType::Text => "text",
+            DocType::Dialog => "dialog",
+            DocType::Model => "model",
+        };
+        f.write_str(name)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct LangScript {
+    pub language: String,
+    pub script: String,
+}
+
+impl LangScript {
+    /// The language code or the script code, as `kind` says.
+    pub fn code(&self, kind: DefinitionKind) -> &str {
+        match kind {
+            DefinitionKind::Language => &self.language,
+            DefinitionKind::Script => &self.script,
+        }
+    }
+}
+
+impl fmt::Display for LangScript {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}-{}", self.language, self.script)
+    }
+}
+
+/// What a definition file declares: the language codes or the script codes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DefinitionKind {
+    Language,
+    Script,
+}
+
+impl DefinitionKind {
+    pub const ALL: [DefinitionKind; 2] = [DefinitionKind::Language, DefinitionKind::Script];
+
+    /// The kind a top-level `type:` value of a definition file stands for.
+    pub fn from_type(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.to_string() == value)
+    }
+}
+
+impl fmt::Display for DefinitionKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            DefinitionKind::Language => "language",
+            DefinitionKind::Script => "script",
+        })
+    }
+}
+
+/// Where a definition was written: file and 1-based line of its list item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Origin {
+    pub path: PathBuf,
+    pub line: u32,
+}
+
+impl fmt::Display for Origin {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}", self.path.display(), self.line)
+    }
+}
+
+/// One `{code, name, description?}` item of a definition file. Languages and scripts have the
+/// same shape; `DefinitionKind` says which one a value is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Definition {
+    pub code: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub origin: Origin,
+}
+
+pub type Language = Definition;
+pub type Script = Definition;
+
+/// 1-based file lines of the `language:` and `script:` fields of one header block (`data` or
+/// `translation`). A field that is not on a line of its own (flow style) gets the line of the block.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LangScriptLines {
+    pub language: Option<u32>,
+    pub script: Option<u32>,
+}
+
+impl LangScriptLines {
+    pub fn line(&self, kind: DefinitionKind) -> Option<u32> {
+        match kind {
+            DefinitionKind::Language => self.language,
+            DefinitionKind::Script => self.script,
+        }
+    }
+}
+
+/// Where the codes of a header were written, for diagnostics.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HeaderLines {
+    pub data: LangScriptLines,
+    pub translation: LangScriptLines,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Header {
+    pub document: String,
+    #[serde(rename = "type")]
+    pub doc_type: DocType,
+    pub description: Option<String>,
+    pub data: LangScript,
+    pub translation: Option<LangScript>,
+}
+
+/// One vocabulary line: `phrase {grammar} [transcription] = tr1; tr2 (notes)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VocabularyEntry {
+    pub phrase: String,
+    pub grammar: Option<String>,
+    pub transcription: Option<String>,
+    /// The text after `=` without its notes, split on `;`.
+    pub translations: Vec<String>,
+    /// The pieces, split on `;`, of a trailing `(...)` after the translations.
+    pub notes: Vec<String>,
+    /// 1-based line number in the file.
+    pub line: u32,
+}
+
+/// One model line: `phrase [transcription] = tr1; tr2 (notes)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelEntry {
+    pub phrase: String,
+    pub transcription: Option<String>,
+    pub translations: Vec<String>,
+    pub notes: Vec<String>,
+    /// 1-based line number in the file.
+    pub line: u32,
+}
+
+/// The lines under one `=== id ===` fence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Section<T> {
+    pub id: String,
+    /// 1-based line number of the fence.
+    pub line: u32,
+    pub items: Vec<T>,
+}
+
+/// A value and the 1-based line number in the file where it was found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Located<T> {
+    pub value: T,
+    pub line: u32,
+}
+
+/// The body of a text section: an optional `# title` line, then plain lines. Lines are stored
+/// without indentation and trailing whitespace; blank lines are not stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Text {
+    pub title: Option<Located<String>>,
+    pub lines: Vec<Located<String>>,
+}
+
+/// A `text` section: one `Text` under an `=== id ===` fence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextSection {
+    pub id: String,
+    /// 1-based line number of the fence.
+    pub line: u32,
+    pub text: Text,
+}
+
+/// What one speaker says: paragraphs of lines (a blank line separates paragraphs).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Turn {
+    /// `None` for an anonymous turn (the header line `--:`).
+    pub speaker: Option<String>,
+    pub paragraphs: Vec<Vec<Located<String>>>,
+    /// 1-based line number of the turn's header line.
+    pub line: u32,
+}
+
+/// An element of a dialog: a speaker's turn, or a line outside any turn (narration).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DialogItem {
+    Turn(Turn),
+    Narration(Located<String>),
+}
+
+/// The body of a dialog section: an optional `# title` line, then items in document order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dialog {
+    pub title: Option<Located<String>>,
+    pub items: Vec<DialogItem>,
+}
+
+/// A `dialog` section: one `Dialog` under an `=== id ===` fence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DialogSection {
+    pub id: String,
+    /// 1-based line number of the fence.
+    pub line: u32,
+    pub dialog: Dialog,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Body {
+    Vocabulary(Vec<Section<VocabularyEntry>>),
+    Model(Vec<Section<ModelEntry>>),
+    Text(Vec<TextSection>),
+    Dialog(Vec<DialogSection>),
+}
+
+impl Body {
+    pub fn section_count(&self) -> usize {
+        match self {
+            Body::Vocabulary(sections) => sections.len(),
+            Body::Model(sections) => sections.len(),
+            Body::Text(sections) => sections.len(),
+            Body::Dialog(sections) => sections.len(),
+        }
+    }
+
+    /// Vocabulary and model entries; text and dialog documents have none.
+    pub fn entry_count(&self) -> usize {
+        match self {
+            Body::Vocabulary(sections) => sections.iter().map(|s| s.items.len()).sum(),
+            Body::Model(sections) => sections.iter().map(|s| s.items.len()).sum(),
+            Body::Text(_) | Body::Dialog(_) => 0,
+        }
+    }
+
+    /// The ITEMS column of `ff list documents`: entries for vocabulary and model, body lines for
+    /// text (titles are not counted), turns plus narration lines for dialog.
+    pub fn item_count(&self) -> usize {
+        match self {
+            Body::Vocabulary(sections) => sections.iter().map(|s| s.items.len()).sum(),
+            Body::Model(sections) => sections.iter().map(|s| s.items.len()).sum(),
+            Body::Text(sections) => sections.iter().map(|s| s.text.lines.len()).sum(),
+            Body::Dialog(sections) => sections.iter().map(|s| s.dialog.items.len()).sum(),
+        }
+    }
+}

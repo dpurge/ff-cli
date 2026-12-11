@@ -1,0 +1,7 @@
+document: broken
+type: vocabulary
+data:
+  script: hebr
+
+=== a01 ===
+x = y

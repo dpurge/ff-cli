@@ -1,0 +1,12 @@
+document: demo-isaenko
+type: dialog
+data:
+  language: cmn
+  script: hant
+
+=== 1 ===
+
+你好嗎？
+我很好，謝謝。
+
+你呢？

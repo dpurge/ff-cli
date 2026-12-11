@@ -1,0 +1,3 @@
+*.ff -text
+# embedded shell scripts must stay LF so `ff completions bash` works after a Windows checkout
+src/cmd/scripts/*.bash text eol=lf

@@ -1,0 +1,11 @@
+document: demo-hsk
+type: vocabulary
+data:
+  language: cmn
+  script: hans
+translation:
+  language: pol
+  script: latn
+
+=== v01 ===
+你好 [nǐ hǎo] = cześć

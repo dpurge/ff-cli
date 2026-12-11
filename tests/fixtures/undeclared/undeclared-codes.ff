@@ -1,0 +1,11 @@
+document: demo-undeclared
+type: vocabulary
+data:
+  language: xxx
+  script: yyy
+translation:
+  language: zzz
+  script: www
+
+=== v01 ===
+a = b

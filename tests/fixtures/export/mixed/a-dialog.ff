@@ -1,0 +1,8 @@
+document: demo-mixed
+type: dialog
+data:
+  language: ind
+  script: latn
+
+=== 1 ===
+A: Halo

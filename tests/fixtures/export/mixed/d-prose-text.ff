@@ -1,0 +1,10 @@
+document: demo-prose
+type: text
+data:
+  language: ind
+  script: latn
+
+=== t1 ===
+# Judul
+
+Halo.

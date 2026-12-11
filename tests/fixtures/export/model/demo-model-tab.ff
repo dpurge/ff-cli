@@ -1,0 +1,15 @@
+document: demo-model-tab
+type: model
+data:
+  language: eng
+  script: latn
+translation:
+  language: pol
+  script: latn
+
+=== m01 ===
+red	car [rd] = czerwony	samochod; auto (note one; note two)
+bare
+
+=== m02 ===
+second = drugi

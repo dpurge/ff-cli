@@ -1,0 +1,16 @@
+type: language
+items:
+  - code: cmn
+    name: Mandarin
+    description: Mandarin Chinese
+  - code: eng
+    name: English
+  - code: heb
+    name: Hebrew
+    description: Hebrew (Ivrit)
+  - code: ind
+    name: Indonesian
+  - code: pol
+    name: Polish
+  - code: yue
+    name: Cantonese
