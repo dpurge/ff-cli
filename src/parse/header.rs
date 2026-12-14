@@ -3,13 +3,17 @@ use std::path::Path;
 
 use super::definition::{declared_kind, parse_definitions};
 use super::dialog::parse_dialog_sections;
+use super::grammar::{declares_grammar, parse_grammar};
 use super::header_lines::scan_header_lines;
+use super::inflection::parse_inflection;
 use super::text::parse_text_sections;
 use super::vocabulary::{parse_model, parse_vocabulary};
 use crate::diag::Diagnostic;
+use crate::grammar::GrammarDefinition;
 use crate::model::{Body, Definition, DefinitionKind, DocType, Header, HeaderLines};
 
 const FENCE_MARK: &str = "===";
+const GRAMMAR_TYPE: &str = "grammar";
 const BOM: char = '\u{feff}';
 
 /// An `=== id ===` line and its 1-based line number in the file.
@@ -39,6 +43,7 @@ pub struct DefinitionFile {
 pub enum Parsed {
     Document(ParsedFile),
     Definitions(DefinitionFile),
+    Grammar(GrammarDefinition),
 }
 
 /// A line of a section with its 1-based line number in the file.
@@ -67,6 +72,8 @@ enum HeaderKind {
     Document(Header),
     /// `type: language|script`, with the YAML value that was read from the header text.
     Definition(DefinitionKind, serde_norway::Value),
+    /// `type: grammar`, with the YAML value that was read from the header text.
+    Grammar(serde_norway::Value),
 }
 
 /// Why a header could not be turned into a `Header`.
@@ -99,6 +106,11 @@ pub fn parse_text(path: &Path, text: &str) -> (Option<Parsed>, Vec<Diagnostic>) 
                 diagnostics,
             )
         }
+        Ok(HeaderKind::Grammar(value)) => {
+            let (grammar, grammar_diagnostics) = parse_grammar(path, &value, &split.header_text);
+            diagnostics.extend(grammar_diagnostics);
+            (grammar.map(Parsed::Grammar), diagnostics)
+        }
         Err(error) => {
             diagnostics.insert(0, header_diagnostic(path, error, &split.header_text));
             (None, diagnostics)
@@ -112,7 +124,9 @@ pub fn parse_document(path: &Path, text: &str) -> (Option<ParsedFile>, Vec<Diagn
     let (parsed, diagnostics) = parse_text(path, text);
     let document = parsed.map(|parsed| match parsed {
         Parsed::Document(document) => document,
-        Parsed::Definitions(_) => panic!("expected a document, got a definition file"),
+        Parsed::Definitions(_) | Parsed::Grammar(_) => {
+            panic!("expected a document, got a definition file")
+        }
     });
     (document, diagnostics)
 }
@@ -129,12 +143,19 @@ fn parse_body(path: &Path, doc_type: DocType, sections: &[RawSection]) -> (Body,
         }
         DocType::Text => (Body::Text(parse_text_sections(sections)), Vec::new()),
         DocType::Dialog => (Body::Dialog(parse_dialog_sections(sections)), Vec::new()),
+        DocType::Inflection => {
+            let (entries, diagnostics) = parse_inflection(path, sections);
+            (Body::Inflection(entries), diagnostics)
+        }
     }
 }
 
 fn parse_header(header_text: &str) -> Result<HeaderKind, HeaderError> {
     let value: serde_norway::Value = serde_norway::from_str(header_text).map_err(invalid)?;
     if let Some(kind) = value.get("type").and_then(serde_norway::Value::as_str) {
+        if kind == GRAMMAR_TYPE {
+            return Ok(HeaderKind::Grammar(value));
+        }
         if let Some(definition_kind) = DefinitionKind::from_type(kind) {
             return Ok(HeaderKind::Definition(definition_kind, value));
         }
@@ -161,7 +182,7 @@ fn invalid(error: serde_norway::Error) -> HeaderError {
 fn header_diagnostic(path: &Path, error: HeaderError, header_text: &str) -> Diagnostic {
     match error {
         HeaderError::Invalid { line, message } => {
-            let code = if declared_kind(header_text).is_some() {
+            let code = if declared_kind(header_text).is_some() || declares_grammar(header_text) {
                 "definition-invalid"
             } else {
                 "header-invalid"

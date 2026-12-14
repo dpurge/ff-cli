@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use crate::diag::Diagnostic;
 use crate::discover::find_data_files;
+use crate::grammar::GrammarDefinition;
 use crate::model::{Body, DefinitionKind, Header, HeaderLines, Language, Script};
 use crate::parse::header::Parsed;
 use crate::parse::load_file;
@@ -25,6 +26,8 @@ pub struct Catalog {
     pub documents: Vec<Document>,
     pub languages: Vec<Language>,
     pub scripts: Vec<Script>,
+    /// The grammar files in path order; two files for one language are both kept (`ff check` reports it).
+    pub grammars: Vec<GrammarDefinition>,
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -36,6 +39,7 @@ impl Catalog {
             documents: Vec::new(),
             languages: Vec::new(),
             scripts: Vec::new(),
+            grammars: Vec::new(),
             diagnostics: Vec::new(),
         };
         for path in files {
@@ -51,6 +55,7 @@ impl Catalog {
                 Some(Parsed::Definitions(file)) => {
                     catalog.definitions_mut(file.kind).extend(file.items);
                 }
+                Some(Parsed::Grammar(grammar)) => catalog.grammars.push(grammar),
                 None => {}
             }
         }
@@ -63,6 +68,13 @@ impl Catalog {
             DefinitionKind::Language => &self.languages,
             DefinitionKind::Script => &self.scripts,
         }
+    }
+
+    /// The grammar of a language: the first file found for it.
+    pub fn grammar(&self, language: &str) -> Option<&GrammarDefinition> {
+        self.grammars
+            .iter()
+            .find(|grammar| grammar.language == language)
     }
 
     fn definitions_mut(&mut self, kind: DefinitionKind) -> &mut Vec<Language> {

@@ -215,14 +215,14 @@ fn no_match_prints_nothing_and_exits_0() {
 }
 
 #[test]
-fn missing_path_fails_with_exit_code_2() {
+fn missing_path_fails_with_exit_code_3() {
     let home = TempDir::new("list-no-path");
     let mut command = Command::new(env!("CARGO_BIN_EXE_ff"));
     command.args(["list", "documents"]);
     isolate_environment(&mut command, home.path());
     let output = command.output().expect("failed to run ff");
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(3));
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
         "ff: error: no data path configured (use --path, PHRASEFORGE_PATH or the config file)\n"
@@ -230,10 +230,10 @@ fn missing_path_fails_with_exit_code_2() {
 }
 
 #[test]
-fn nonexistent_path_fails_with_exit_code_2() {
+fn nonexistent_path_fails_with_exit_code_4() {
     let output = list_documents(&["tests/fixtures/does-not-exist"]);
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(4));
     assert!(stderr_with_slashes(&output).contains("tests/fixtures/does-not-exist"));
 }
 

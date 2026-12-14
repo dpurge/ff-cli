@@ -29,5 +29,6 @@ pub fn edit(
         identification_line("editing", document, matches.others)
     )?;
     err.flush()?;
-    Ok(Outcome::EditorExited(launch(&choice, &document.path)?))
+    launch(&choice, &document.path)?;
+    Ok(Outcome::Clean)
 }

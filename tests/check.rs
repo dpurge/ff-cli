@@ -104,23 +104,23 @@ fn bad_fixtures_keep_their_exact_bytes() {
 }
 
 #[test]
-fn nonexistent_path_fails_with_exit_code_2() {
+fn nonexistent_path_fails_with_exit_code_4() {
     let output = check(&["tests/fixtures/does-not-exist"]);
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(4));
     assert_eq!(text_with_slashes(&output.stdout), "");
     assert!(text_with_slashes(&output.stderr).contains("tests/fixtures/does-not-exist"));
 }
 
 #[test]
-fn missing_path_fails_with_exit_code_2() {
+fn missing_path_fails_with_exit_code_3() {
     let home = TempDir::new("check-no-path");
     let mut command = Command::new(env!("CARGO_BIN_EXE_ff"));
     command.arg("check");
     isolate_environment(&mut command, home.path());
     let output = command.output().expect("failed to run ff");
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(3));
     assert_eq!(text_with_slashes(&output.stdout), "");
     assert_eq!(
         text_with_slashes(&output.stderr),

@@ -11,11 +11,13 @@ use crate::catalog::Catalog;
 use crate::cli::command_tree;
 use crate::config::resolve_data_paths;
 use crate::model::{Body, DefinitionKind, DocType};
-use crate::select::{Selection, section_ids};
+use crate::select::{Selection, entry_ids, section_ids};
 
 /// Ids of the positional arguments in `cli.rs` that need special values.
 const DOC_TYPE_ARG: &str = "doc_type";
 const DOCUMENT_ARG: &str = "id";
+/// The `list` subcommand whose rows are inflection entries.
+const INFLECTIONS_COMMAND: &str = "inflections";
 
 /// What an option takes as its value; `None` from `value_kind_of` means nothing is offered (the
 /// shell falls back to file completion).
@@ -105,6 +107,16 @@ fn values_of_option(
     position: &Position,
     load_catalog: impl FnOnce() -> Option<Catalog>,
 ) -> Vec<String> {
+    // Options with a fixed set of values (`--format`) offer exactly what clap accepts.
+    let fixed: Vec<String> = option
+        .get_possible_values()
+        .iter()
+        .filter(|value| !value.is_hide_set())
+        .map(|value| value.get_name().to_owned())
+        .collect();
+    if !fixed.is_empty() {
+        return fixed;
+    }
     let Some(kind) = value_kind_of(option) else {
         return Vec::new();
     };
@@ -286,7 +298,15 @@ impl<'a> Position<'a> {
 
     /// The document type typed as the TYPE positional, if it is a valid one.
     fn doc_type(&self) -> Option<DocType> {
-        DocType::from_str(self.typed_positional(DOC_TYPE_ARG)?, false).ok()
+        match self.typed_positional(DOC_TYPE_ARG) {
+            Some(typed) => DocType::from_str(typed, false).ok(),
+            None => self.type_of_list_command(),
+        }
+    }
+
+    /// `ff list inflections` has no TYPE positional but lists inflection documents only.
+    fn type_of_list_command(&self) -> Option<DocType> {
+        (self.command.get_name() == INFLECTIONS_COMMAND).then_some(DocType::Inflection)
     }
 
     /// The typed `-l`, `-t` and `--script` as a selection; ids are left out on purpose, they are
@@ -331,7 +351,7 @@ impl<'a> Position<'a> {
         let doc_type = if has_type_argument {
             self.doc_type()?
         } else {
-            DocType::Vocabulary
+            self.type_of_list_command().unwrap_or(DocType::Vocabulary)
         };
         Some((doc_type, id))
     }
@@ -355,6 +375,7 @@ impl<'a> Position<'a> {
         let ids = match &document.body {
             Body::Vocabulary(sections) => section_ids(sections),
             Body::Model(sections) => section_ids(sections),
+            Body::Inflection(entries) => entry_ids(entries),
             Body::Text(_) | Body::Dialog(_) => Vec::new(),
         };
         let kept = typed.rfind(',').map_or("", |comma| &typed[..=comma]);
@@ -463,7 +484,15 @@ mod tests {
     fn top_level_offers_visible_subcommands_only() {
         assert_eq!(
             complete_words(&[""]),
-            ["check", "completions", "edit", "export", "help", "list"]
+            [
+                "check",
+                "completions",
+                "describe",
+                "edit",
+                "export",
+                "help",
+                "list"
+            ]
         );
     }
 
@@ -484,7 +513,15 @@ mod tests {
     fn under_list_offers_the_list_kinds() {
         assert_eq!(
             complete_words(&["list", ""]),
-            ["documents", "help", "languages", "scripts", "vocabulary"]
+            [
+                "documents",
+                "grammar",
+                "help",
+                "inflections",
+                "languages",
+                "scripts",
+                "vocabulary"
+            ]
         );
     }
 
@@ -584,7 +621,15 @@ mod tests {
     fn unknown_previous_flag_gives_the_normal_candidates() {
         assert_eq!(
             complete_words(&["list", "--nonsense", ""]),
-            ["documents", "help", "languages", "scripts", "vocabulary"]
+            [
+                "documents",
+                "grammar",
+                "help",
+                "inflections",
+                "languages",
+                "scripts",
+                "vocabulary"
+            ]
         );
     }
 
@@ -592,7 +637,15 @@ mod tests {
     fn a_finished_flag_value_is_skipped_when_walking_the_tree() {
         assert_eq!(
             complete_words(&["--path", "somewhere", "list", ""]),
-            ["documents", "help", "languages", "scripts", "vocabulary"]
+            [
+                "documents",
+                "grammar",
+                "help",
+                "inflections",
+                "languages",
+                "scripts",
+                "vocabulary"
+            ]
         );
         assert_eq!(
             complete_words(&["list", "vocabulary", "--language", "heb", "--s"]),
@@ -634,6 +687,7 @@ mod tests {
             [
                 "--document",
                 "--force",
+                "--format",
                 "--help",
                 "--language",
                 "--output",
@@ -661,7 +715,7 @@ mod tests {
 
     #[test]
     fn the_first_positional_of_export_and_edit_completes_the_types() {
-        let types = ["dialog", "model", "text", "vocabulary"];
+        let types = ["dialog", "inflection", "model", "text", "vocabulary"];
         assert_eq!(complete_words(&["export", ""]), types);
         assert_eq!(complete_words(&["edit", ""]), types);
         assert_eq!(complete_words(&["export", "m"]), ["model"]);

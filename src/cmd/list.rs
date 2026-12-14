@@ -7,6 +7,7 @@ use crate::model::{Body, Definition, DefinitionKind, VocabularyEntry};
 use crate::select::{SectionArgs, Selection, section_ids};
 
 const DEFINITION_COLUMNS: [&str; 4] = ["CODE", "NAME", "DOCUMENTS", "ENTRIES"];
+const INFLECTION_COLUMNS: [&str; 6] = ["DOCUMENT", "ID", "LEMMA", "TAG", "FORMS", "PATH"];
 const DOCUMENT_COLUMNS: [&str; 7] = [
     "DOCUMENT",
     "TYPE",
@@ -47,7 +48,7 @@ pub fn list_vocabulary(
     let documents: Vec<&Document> = matching(catalog, selection)
         .filter(|document| matches!(document.body, Body::Vocabulary(_)))
         .collect();
-    check_sections_known(&documents, sections)?;
+    check_sections_known(&documents, vocabulary_section_ids(&documents), sections)?;
     let rows: Vec<[String; 3]> = documents
         .into_iter()
         .flat_map(|document| vocabulary_rows(document, sections))
@@ -57,18 +58,31 @@ pub fn list_vocabulary(
     Ok(())
 }
 
-/// An id must exist in at least one of the listed documents (the others just have no rows for it).
-fn check_sections_known(documents: &[&Document], wanted: &SectionArgs) -> Result<(), RunError> {
+/// The section ids of the vocabulary documents, distinct, in file order.
+fn vocabulary_section_ids(documents: &[&Document]) -> Vec<String> {
     let mut available: Vec<String> = Vec::new();
     for document in documents {
         if let Body::Vocabulary(sections) = &document.body {
-            for id in section_ids(sections) {
-                if !available.contains(&id) {
-                    available.push(id);
-                }
-            }
+            push_new(&mut available, section_ids(sections));
         }
     }
+    available
+}
+
+fn push_new(available: &mut Vec<String>, ids: Vec<String>) {
+    for id in ids {
+        if !available.contains(&id) {
+            available.push(id);
+        }
+    }
+}
+
+/// An id must exist in at least one of the listed documents (the others just have no rows for it).
+fn check_sections_known(
+    documents: &[&Document],
+    available: Vec<String>,
+    wanted: &SectionArgs,
+) -> Result<(), RunError> {
     match (wanted.first_unknown(&available), documents) {
         (None, _) | (Some(_), []) => Ok(()),
         (Some(id), documents) => Err(RunError::SectionNotFound {
@@ -80,6 +94,63 @@ fn check_sections_known(documents: &[&Document], wanted: &SectionArgs) -> Result
             available,
         }),
     }
+}
+
+/// Prints one line per entry of the matching inflection documents, in file order:
+/// DOCUMENT ID LEMMA TAG FORMS PATH.
+pub fn list_inflections(
+    catalog: &Catalog,
+    selection: &Selection,
+    sections: &SectionArgs,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> Result<(), RunError> {
+    let documents: Vec<&Document> = matching(catalog, selection)
+        .filter(|document| matches!(document.body, Body::Inflection(_)))
+        .collect();
+    let mut available = Vec::new();
+    for document in &documents {
+        if let Body::Inflection(entries) = &document.body {
+            push_new(
+                &mut available,
+                entries.iter().map(|entry| entry.id.clone()).collect(),
+            );
+        }
+    }
+    check_sections_known(&documents, available, sections)?;
+    let mut rows: Vec<[String; 6]> = documents
+        .iter()
+        .flat_map(|document| inflection_rows(document, sections))
+        .collect();
+    if !rows.is_empty() {
+        rows.insert(0, INFLECTION_COLUMNS.map(String::from));
+    }
+    write_aligned(out, &rows)?;
+    write_diagnostics_hint(err, &catalog.diagnostics)?;
+    Ok(())
+}
+
+fn inflection_rows(document: &Document, wanted: &SectionArgs) -> Vec<[String; 6]> {
+    let Body::Inflection(entries) = &document.body else {
+        return Vec::new();
+    };
+    entries
+        .iter()
+        .filter(|entry| wanted.selects(&entry.id))
+        .map(|entry| {
+            let lemma = entry.lemma.as_ref();
+            [
+                document.header.document.clone(),
+                entry.id.clone(),
+                lemma.map(|lemma| lemma.phrase.clone()).unwrap_or_default(),
+                lemma
+                    .and_then(|lemma| lemma.tag.clone())
+                    .unwrap_or_default(),
+                entry.forms.len().to_string(),
+                document.path.display().to_string(),
+            ]
+        })
+        .collect()
 }
 
 /// Prints the declared languages or scripts sorted by code, with the number of documents that
@@ -212,7 +283,7 @@ fn entry_text(entry: &VocabularyEntry) -> String {
 }
 
 /// Prints the rows with every column but the last padded to its widest cell.
-fn write_aligned<const COLUMNS: usize>(
+pub(crate) fn write_aligned<const COLUMNS: usize>(
     out: &mut impl Write,
     rows: &[[String; COLUMNS]],
 ) -> std::io::Result<()> {

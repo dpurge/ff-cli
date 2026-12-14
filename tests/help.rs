@@ -38,7 +38,9 @@ fn export_explains_leaving_out_the_document() {
 fn edit_shows_the_document_as_required() {
     let help = help_of(&["edit"]);
 
-    assert!(help.contains("ff edit [OPTIONS] <vocabulary|text|dialog|model> <DOCUMENT>"));
+    assert!(
+        help.contains("ff edit [OPTIONS] <vocabulary|text|dialog|model|inflection> <DOCUMENT>")
+    );
     assert!(help.contains("Document id (required; same as --document)"));
     assert!(help.contains("Document type; comes first: ff edit TYPE DOCUMENT"));
 }

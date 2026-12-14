@@ -103,18 +103,24 @@ fn complete_does_not_print_parse_diagnostics() {
 #[test]
 fn subcommands_complete_with_no_data_path_configured() {
     let cases: [(&[&str], &str); 10] = [
-        (&[""], "check\ncompletions\nedit\nexport\nhelp\nlist\n"),
+        (
+            &[""],
+            "check\ncompletions\ndescribe\nedit\nexport\nhelp\nlist\n",
+        ),
         (&["l"], "list\n"),
         (
             &["list", ""],
-            "documents\nhelp\nlanguages\nscripts\nvocabulary\n",
+            "documents\ngrammar\nhelp\ninflections\nlanguages\nscripts\nvocabulary\n",
         ),
         (
             &["list", "vocabulary", "--"],
             "--document\n--help\n--language\n--path\n--script\n--section\n--translation\n",
         ),
         (&["completions", ""], "bash\npowershell\n"),
-        (&["export", ""], "dialog\nmodel\ntext\nvocabulary\n"),
+        (
+            &["export", ""],
+            "dialog\ninflection\nmodel\ntext\nvocabulary\n",
+        ),
         (&["edit", "v"], "vocabulary\n"),
         (&["export", "vocabulary", "--e"], ""),
         (&["edit", "vocabulary", "--e"], "--editor\n"),
@@ -144,7 +150,7 @@ fn subcommands_complete_when_the_config_file_is_invalid() {
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         stdout(&output),
-        "documents\nhelp\nlanguages\nscripts\nvocabulary\n"
+        "documents\ngrammar\nhelp\ninflections\nlanguages\nscripts\nvocabulary\n"
     );
     assert!(output.stderr.is_empty());
 }
@@ -378,5 +384,67 @@ printf '%s\n' "${COMPREPLY[@]}""#;
             bash_completions(&["ff", "list", "vocabulary", "--path", ""]),
             "\n"
         );
+    }
+}
+
+#[test]
+fn the_format_option_completes_what_clap_accepts_in_every_form() {
+    let path = format!("{EXPORT_DATA}/inflection");
+    assert_eq!(
+        complete_stdout(&path, &["export", "inflection", "--format", ""]),
+        "json\nyaml\n"
+    );
+    assert_eq!(
+        complete_stdout(&path, &["export", "inflection", "--format", "j"]),
+        "json\n"
+    );
+    assert_eq!(
+        complete_stdout(&path, &["export", "inflection", "--format="]),
+        "--format=json\n--format=yaml\n"
+    );
+    assert_eq!(
+        complete_stdout(&path, &["export", "inflection", "--format=y"]),
+        "--format=yaml\n"
+    );
+    assert_eq!(
+        complete_stdout(&path, &["export", "inflection", "--format", "x"]),
+        ""
+    );
+}
+
+#[test]
+fn inflection_documents_and_entries_complete_for_export_and_list() {
+    let path = format!("{EXPORT_DATA}/inflection");
+    assert_eq!(
+        complete_stdout(&path, &["export", "inflection", ""]),
+        "verbs\n"
+    );
+    assert_eq!(
+        complete_stdout(&path, &["list", "inflections", ""]),
+        "verbs\n"
+    );
+    assert_eq!(
+        complete_stdout(&path, &["list", "inflections", "verbs", "-s", ""]),
+        "gehen\nsein\n"
+    );
+    assert_eq!(
+        complete_stdout(
+            &path,
+            &["export", "inflection", "-d", "verbs", "-s", "gehen,"]
+        ),
+        "gehen,sein\n"
+    );
+    assert_eq!(
+        complete_stdout(&path, &["export", "vocabulary", "vocab", "-s", ""]),
+        "a01\n"
+    );
+}
+
+#[test]
+fn the_language_option_completes_for_the_grammar_commands() {
+    let path = format!("{EXPORT_DATA}/inflection");
+    for command in [["list", "grammar"], ["describe", "grammar"]] {
+        let words = [&command[..], &["-l", ""]].concat();
+        assert_eq!(complete_stdout(&path, &words), "deu\n", "{command:?}");
     }
 }

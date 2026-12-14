@@ -1,7 +1,7 @@
 ---
-version: 1
+version: 3
 status: approved
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Roadmap
@@ -12,10 +12,9 @@ updated: 2026-12-11
 
 ## Later
 
-- `export-formats` — Export to csv, yaml, json, markdown, html and pdf (pdf through typst)
+- `export-formats` — Export to yaml and json for the other document types, and to markdown, html and pdf (pdf through typst)
 - `normalize-dedupe` — Normalize data and deduplicate it when aggregating
 - `move-merge-delete` — Move, merge and delete data between files
-- `word-classes-categories` — Word/phrase class and grammatical category definition files; grammar tag validation
 - `remote-sources` — REST service URLs or database connection strings in config
 
 ## Out of scope

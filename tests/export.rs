@@ -514,7 +514,7 @@ fn an_existing_file_is_refused_unchanged_until_force_overwrites_it() {
 
     let refused = export(&args);
 
-    assert_eq!(refused.status.code(), Some(2));
+    assert_eq!(refused.status.code(), Some(4));
     assert_eq!(
         stderr_with_slashes(&refused),
         format!(
@@ -540,7 +540,7 @@ fn force_without_output_is_ignored() {
 }
 
 #[test]
-fn a_missing_parent_or_output_directory_is_exit_2_and_nothing_is_created() {
+fn a_missing_parent_or_output_directory_is_exit_4_and_nothing_is_created() {
     let dir = TempDir::new("out-missing");
     let missing = dir.path().join("missing");
     let file_in_missing = missing.join("x.csv");
@@ -554,7 +554,7 @@ fn a_missing_parent_or_output_directory_is_exit_2_and_nothing_is_created() {
         (directory_argument, "output directory"),
     ] {
         let output = export(&["vocabulary", "demo-heb", "-o", &argument, "-p", DATA]);
-        assert_eq!(output.status.code(), Some(2), "{argument}");
+        assert_eq!(output.status.code(), Some(4), "{argument}");
         assert!(
             stderr_with_slashes(&output).contains(expected),
             "{argument}"
@@ -637,13 +637,15 @@ fn export_all_needs_an_existing_directory() {
     let nope = dir.path().join("nope");
     let missing = format!("{}{}", nope.display(), std::path::MAIN_SEPARATOR);
 
-    for (argument, expected) in [
-        (file.to_str().unwrap().to_string(), "is not a directory"),
-        (nope.to_str().unwrap().to_string(), "is not a directory"),
-        (missing, "output directory"),
+    // Naming something that is not a directory is wrong usage (2); a directory that does not exist
+    // is a runtime failure (4).
+    for (argument, expected, code) in [
+        (file.to_str().unwrap().to_string(), "is not a directory", 2),
+        (nope.to_str().unwrap().to_string(), "is not a directory", 2),
+        (missing, "output directory", 4),
     ] {
         let output = export(&["vocabulary", "-o", &argument, "-p", ALL]);
-        assert_eq!(output.status.code(), Some(2), "{argument}");
+        assert_eq!(output.status.code(), Some(code), "{argument}");
         assert!(
             stderr_with_slashes(&output).contains(expected),
             "{argument}"
@@ -701,7 +703,7 @@ fn export_all_refuses_existing_files_before_writing_anything_and_force_overwrite
 
     let refused = export(&args);
 
-    assert_eq!(refused.status.code(), Some(2));
+    assert_eq!(refused.status.code(), Some(4));
     assert!(
         stderr_with_slashes(&refused)
             .contains("b-two.csv already exists; use --force to overwrite")
@@ -728,7 +730,7 @@ fn export_all_refuses_documents_with_the_same_file_name_before_writing_anything(
         MULTI,
     ]);
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(4));
     let stderr = stderr_with_slashes(&output);
     assert!(stderr.contains("would overwrite each other"), "{stderr}");
     for subdirectory in ["a-cyrl", "b-latn", "c-latn"] {

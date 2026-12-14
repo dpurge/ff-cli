@@ -137,11 +137,11 @@ fn config_file_alone_is_used() {
 }
 
 #[test]
-fn no_layer_fails_with_exit_code_2_and_the_message() {
+fn no_layer_fails_with_exit_code_3_and_the_message() {
     let setup = Setup::new("nothing");
     let output = setup.list(|_| {});
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(3));
     assert_eq!(stdout(&output), "");
     assert_eq!(stderr(&output), NO_PATH_MESSAGE);
 }
@@ -155,7 +155,7 @@ fn invalid_toml_names_the_file_and_the_line() {
         command.env("FF_CONFIG", &config);
     });
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(3));
     assert_eq!(stdout(&output), "");
     let expected_start = format!("ff: error: {}:3: ", config.display());
     assert!(
@@ -174,7 +174,7 @@ fn path_of_the_wrong_type_names_the_file_and_the_line() {
         command.env("FF_CONFIG", &config);
     });
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(3));
     let expected_start = format!("ff: error: {}:2: ", config.display());
     assert!(
         stderr(&output).starts_with(&expected_start),
@@ -207,7 +207,7 @@ fn ff_config_pointing_to_a_missing_file_falls_through_to_the_no_path_error() {
         command.env("FF_CONFIG", setup.root.path().join("missing.toml"));
     });
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(3));
     assert_eq!(stderr(&output), NO_PATH_MESSAGE);
 }
 
@@ -322,7 +322,7 @@ fn an_invalid_editor_value_names_the_file_and_the_key() {
 
         let output = edit_alpha(&setup, &config, &[]);
 
-        assert_eq!(output.status.code(), Some(2), "case {index}: {value}");
+        assert_eq!(output.status.code(), Some(3), "case {index}: {value}");
         let expected_start = format!("ff: error: {}: `editor` must be ", config.display());
         let stderr = stderr_text(&output);
         assert!(stderr.starts_with(&expected_start), "{value}: {stderr}");
@@ -337,7 +337,7 @@ fn an_editor_of_the_wrong_type_names_the_file_and_line() {
 
     let output = edit_alpha(&setup, &config, &[]);
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(3));
     let stderr = stderr_text(&output);
     assert!(
         stderr.starts_with(&format!("ff: error: {}:2: ", config.display())),
@@ -385,7 +385,7 @@ fn a_bad_path_key_does_not_block_the_editor_lookup() {
     // The data path comes from -p, so the bad `path` is not read; the editor is read separately.
     let output = edit_alpha(&setup, &config, &[]);
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(4));
     let stderr = stderr_text(&output);
     assert!(
         stderr.contains("cannot start editor 'ff-cli-missing-from-config' (from `editor` in "),

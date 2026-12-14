@@ -96,6 +96,11 @@ impl SectionArgs {
             .collect()
     }
 
+    /// True when no id was asked for or `id` is one of them.
+    pub fn selects(&self, id: &str) -> bool {
+        self.ids.is_empty() || self.ids.iter().any(|wanted| wanted == id)
+    }
+
     /// The first asked-for id (in option order) that is not among `available`.
     pub fn first_unknown(&self, available: &[String]) -> Option<&str> {
         self.ids
@@ -111,6 +116,17 @@ pub fn section_ids<T>(sections: &[Section<T>]) -> Vec<String> {
     for section in sections {
         if !ids.contains(&section.id) {
             ids.push(section.id.clone());
+        }
+    }
+    ids
+}
+
+/// The distinct ids of inflection entries in file order.
+pub fn entry_ids(entries: &[crate::model::InflectionEntry]) -> Vec<String> {
+    let mut ids: Vec<String> = Vec::new();
+    for entry in entries {
+        if !ids.contains(&entry.id) {
+            ids.push(entry.id.clone());
         }
     }
     ids
@@ -347,6 +363,7 @@ mod tests {
             documents,
             languages: Vec::new(),
             scripts: Vec::new(),
+            grammars: Vec::new(),
             diagnostics: Vec::new(),
         }
     }

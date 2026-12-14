@@ -7,6 +7,10 @@ pub mod csv;
 pub mod diag;
 pub mod discover;
 pub mod editor;
+pub mod exit_status;
+pub mod grammar;
+pub mod inflection_check;
+pub mod inflection_export;
 pub mod model;
 pub mod output;
 pub mod parse;
@@ -17,15 +21,16 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use catalog::Catalog;
-use cli::{Cli, Command, ListKind};
+use cli::{Cli, Command, DescribeKind, ListKind};
 use config::ConfigError;
 use editor::EditorSource;
+use exit_status::ExitStatus;
 use model::{DefinitionKind, DocType};
 use select::ResolveError;
 
 const MAX_LISTED_IDS: usize = 20;
 
-/// Failures that stop the whole run (exit code 2), as opposed to bad data files.
+/// Failures that stop the whole run, as opposed to bad data files; `exit_status` gives the exit code.
 #[derive(Debug)]
 pub enum RunError {
     NoDataPath,
@@ -67,6 +72,12 @@ pub enum RunError {
         scope: String,
         available: Vec<String>,
     },
+    /// `ff export inflection` without `--format`.
+    FormatRequired,
+    /// `--format` with a vocabulary or model document, which are always CSV.
+    FormatNotForType {
+        doc_type: DocType,
+    },
     /// `ff edit TYPE` without a DOCUMENT: opening every match makes no sense.
     EditNeedsDocument {
         doc_type: DocType,
@@ -81,8 +92,45 @@ pub enum RunError {
         source: EditorSource,
         error: io::Error,
     },
+    /// `describe grammar` named a tag that no class, category or value of the language has.
+    UnknownGrammarTag {
+        tag: String,
+        language: String,
+    },
+    /// The editor ran and ended with a failure status (`None`: killed by a signal).
+    EditorFailed {
+        program: String,
+        code: Option<i32>,
+    },
     Config(ConfigError),
     Io(io::Error),
+}
+
+impl RunError {
+    /// The exit code of a run that failed with this error.
+    pub fn exit_status(&self) -> ExitStatus {
+        match self {
+            RunError::Resolve(_)
+            | RunError::NoCsvFormat { .. }
+            | RunError::FormatRequired
+            | RunError::FormatNotForType { .. }
+            | RunError::ExportAllNeedsDirectory { .. }
+            | RunError::OutputNotDirectory { .. }
+            | RunError::SectionNotFound { .. }
+            | RunError::EditNeedsDocument { .. }
+            | RunError::UnknownGrammarTag { .. } => ExitStatus::Usage,
+            RunError::NoDataPath | RunError::NoEditor { .. } | RunError::Config(_) => {
+                ExitStatus::Config
+            }
+            RunError::OutputDirectoryMissing { .. }
+            | RunError::OutputExists { .. }
+            | RunError::OutputCollision { .. }
+            | RunError::OutputWrite { .. }
+            | RunError::EditorStart { .. }
+            | RunError::EditorFailed { .. }
+            | RunError::Io(_) => ExitStatus::Runtime,
+        }
+    }
 }
 
 impl fmt::Display for RunError {
@@ -97,6 +145,14 @@ impl fmt::Display for RunError {
                 f,
                 "export supports vocabulary and model documents only ({id} is a {doc_type}); \
                  text and dialog have no CSV format"
+            ),
+            RunError::FormatRequired => write!(
+                f,
+                "exporting inflection documents needs --format yaml or --format json"
+            ),
+            RunError::FormatNotForType { doc_type } => write!(
+                f,
+                "--format is only for inflection documents; {doc_type} documents are always exported as CSV"
             ),
             RunError::ExportAllNeedsDirectory { doc_type } => write!(
                 f,
@@ -187,6 +243,14 @@ impl fmt::Display for RunError {
                 }
                 Ok(())
             }
+            RunError::UnknownGrammarTag { tag, language } => write!(
+                f,
+                "no class, category or value with the tag \"{tag}\" in the grammar of \"{language}\"; run `ff list grammar -l {language}` to see the tags"
+            ),
+            RunError::EditorFailed { program, code } => match code {
+                Some(code) => write!(f, "editor '{program}' exited with status {code}"),
+                None => write!(f, "editor '{program}' was stopped by a signal"),
+            },
             RunError::Config(error) => write!(f, "{error}"),
             RunError::Io(error) => write!(f, "{error}"),
         }
@@ -225,13 +289,20 @@ impl From<io::Error> for RunError {
     }
 }
 
-/// How a run that did not fail ended; `ErrorsFound` maps to exit code 1.
+/// How a run that did not fail ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     Clean,
     ErrorsFound,
-    /// `ff edit` ran the editor; the value is the exit code of `ff` (see `editor::exit_code_of`).
-    EditorExited(u8),
+}
+
+impl Outcome {
+    pub fn exit_status(self) -> ExitStatus {
+        match self {
+            Outcome::Clean => ExitStatus::Success,
+            Outcome::ErrorsFound => ExitStatus::DataErrors,
+        }
+    }
 }
 
 pub fn run(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<Outcome, RunError> {
@@ -252,12 +323,37 @@ pub fn run(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<Outc
                         err,
                     )?;
                 }
+                ListKind::Inflections(args) => {
+                    cmd::list::list_inflections(
+                        &catalog,
+                        &args.selection,
+                        &args.sections,
+                        out,
+                        err,
+                    )?;
+                }
                 ListKind::Languages => {
                     cmd::list::list_definitions(&catalog, DefinitionKind::Language, out, err)?;
                 }
                 ListKind::Scripts => {
                     cmd::list::list_definitions(&catalog, DefinitionKind::Script, out, err)?;
                 }
+                ListKind::Grammar(args) => {
+                    cmd::grammar::list_grammar(&catalog, &args.language, out, err)?;
+                }
+            }
+            Ok(Outcome::Clean)
+        }
+        Command::Describe { kind } => {
+            let catalog = Catalog::load(&config::resolve_data_paths(&cli.paths)?)?;
+            match kind {
+                DescribeKind::Grammar(args) => cmd::grammar::describe_grammar(
+                    &catalog,
+                    &args.grammar.language,
+                    &args.tags,
+                    out,
+                    err,
+                )?,
             }
             Ok(Outcome::Clean)
         }

@@ -13,14 +13,18 @@ pub enum OutputTarget {
 }
 
 /// The target of an export of the document read from `source`: stdout without `-o`, the `-o` file,
-/// or `<file stem of source>.csv` inside the `-o` directory.
-pub fn target_for(output: Option<&Path>, source: &Path) -> Result<OutputTarget, RunError> {
+/// or `<file stem of source>.<extension>` inside the `-o` directory.
+pub fn target_for(
+    output: Option<&Path>,
+    source: &Path,
+    extension: &str,
+) -> Result<OutputTarget, RunError> {
     let Some(output) = output else {
         return Ok(OutputTarget::Stdout);
     };
     if is_directory_path(output) {
         require_directory(output)?;
-        Ok(OutputTarget::File(csv_path_in(output, source)))
+        Ok(OutputTarget::File(path_in(output, source, extension)))
     } else {
         Ok(OutputTarget::File(output.to_path_buf()))
     }
@@ -36,10 +40,11 @@ pub fn require_directory_for_all(output: &Path) -> Result<(), RunError> {
     require_directory(output)
 }
 
-/// `<directory>/<file stem of source>.csv`.
-pub fn csv_path_in(directory: &Path, source: &Path) -> PathBuf {
+/// `<directory>/<file stem of source>.<extension>`.
+pub fn path_in(directory: &Path, source: &Path, extension: &str) -> PathBuf {
     let mut name = source.file_stem().unwrap_or_default().to_os_string();
-    name.push(".csv");
+    name.push(".");
+    name.push(extension);
     directory.join(name)
 }
 
@@ -127,22 +132,27 @@ mod tests {
     #[test]
     fn the_csv_name_replaces_the_extension_of_the_source() {
         assert_eq!(
-            csv_path_in(
+            path_in(
                 Path::new("out"),
-                Path::new("data/x/demo-vocabulary-eng-latn.ff")
+                Path::new("data/x/demo-vocabulary-eng-latn.ff"),
+                "csv"
             ),
             Path::new("out").join("demo-vocabulary-eng-latn.csv")
         );
         assert_eq!(
-            csv_path_in(Path::new("out"), Path::new("noext")),
+            path_in(Path::new("out"), Path::new("noext"), "csv"),
             Path::new("out").join("noext.csv")
+        );
+        assert_eq!(
+            path_in(Path::new("out"), Path::new("verbs.ff"), "json"),
+            Path::new("out").join("verbs.json")
         );
     }
 
     #[test]
     fn without_output_the_target_is_stdout() {
         assert_eq!(
-            target_for(None, Path::new("a.ff")).unwrap(),
+            target_for(None, Path::new("a.ff"), "csv").unwrap(),
             OutputTarget::Stdout
         );
     }
@@ -152,7 +162,8 @@ mod tests {
         assert_eq!(
             target_for(
                 Some(Path::new("no-such-dir-xyz/out.csv")),
-                Path::new("a.ff")
+                Path::new("a.ff"),
+                "csv"
             )
             .unwrap(),
             OutputTarget::File(PathBuf::from("no-such-dir-xyz/out.csv"))
@@ -161,7 +172,12 @@ mod tests {
 
     #[test]
     fn a_trailing_separator_names_a_directory_that_must_exist() {
-        let error = target_for(Some(Path::new("no-such-dir-xyz/")), Path::new("a.ff")).unwrap_err();
+        let error = target_for(
+            Some(Path::new("no-such-dir-xyz/")),
+            Path::new("a.ff"),
+            "csv",
+        )
+        .unwrap_err();
         assert!(matches!(error, RunError::OutputDirectoryMissing { .. }));
     }
 

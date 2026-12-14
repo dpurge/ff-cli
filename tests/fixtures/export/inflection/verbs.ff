@@ -1,0 +1,12 @@
+document: verbs
+type: inflection
+data:
+  language: deu
+  script: latn
+
+=== gehen ===
+gehen {V} = iść
+## ind
+ich gehe {1}
+=== sein ===
+sein {V} = być

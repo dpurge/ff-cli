@@ -87,9 +87,9 @@ fn choice_of(words: Vec<String>, source: EditorSource) -> Option<EditorChoice> {
     })
 }
 
-/// Starts the editor with `document` as the last argument, waits, and returns its exit code as
-/// `exit_code_of` maps it. A program that cannot be started is an error naming it and its layer.
-pub fn launch(choice: &EditorChoice, document: &Path) -> Result<u8, RunError> {
+/// Starts the editor with `document` as the last argument and waits. A program that cannot be
+/// started is an error naming it and its layer; so is an editor that ends with a failure status.
+pub fn launch(choice: &EditorChoice, document: &Path) -> Result<(), RunError> {
     let status = Command::new(&choice.program)
         .args(&choice.args)
         .arg(document)
@@ -99,16 +99,13 @@ pub fn launch(choice: &EditorChoice, document: &Path) -> Result<u8, RunError> {
             source: choice.source.clone(),
             error,
         })?;
-    Ok(exit_code_of(status.code()))
-}
-
-/// The exit code of `ff edit`: the editor's own code when it fits 0..=255. A process killed by a
-/// signal has no code (`None`), and a code outside the range (Windows reports 32 bits) cannot be
-/// passed on unchanged without risking 0 after truncation; both become 1.
-pub fn exit_code_of(code: Option<i32>) -> u8 {
-    match code {
-        Some(code) => u8::try_from(code).unwrap_or(1),
-        None => 1,
+    if status.success() {
+        Ok(())
+    } else {
+        Err(RunError::EditorFailed {
+            program: choice.program.clone(),
+            code: status.code(),
+        })
     }
 }
 
@@ -243,15 +240,5 @@ mod tests {
         let broken = || Err(RunError::NoDataPath);
         assert!(choose_editor(Some("x"), lookup_in(&[]), broken).is_ok());
         assert!(choose_editor(None, lookup_in(&[]), broken).is_err());
-    }
-
-    #[test]
-    fn exit_codes_are_passed_on_and_odd_statuses_become_one() {
-        assert_eq!(exit_code_of(Some(0)), 0);
-        assert_eq!(exit_code_of(Some(3)), 3);
-        assert_eq!(exit_code_of(Some(255)), 255);
-        assert_eq!(exit_code_of(Some(256)), 1);
-        assert_eq!(exit_code_of(Some(-1)), 1);
-        assert_eq!(exit_code_of(None), 1);
     }
 }

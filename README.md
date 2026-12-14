@@ -1,13 +1,13 @@
 # ff
 
-`ff` is a command-line tool for the PhraseForge data files (`.ff`): the vocabulary, text, dialog and model documents of a personal language-learning data set. It lists them, checks them for problems, exports vocabulary and model documents as tab-separated CSV (for example for flashcards) and opens a document in your own editor, always by document id, from any directory.
+`ff` is a command-line tool for the PhraseForge data files (`.ff`): the vocabulary, text, dialog, model and inflection documents of a personal language-learning data set. It lists them, checks them for problems, exports vocabulary and model documents as tab-separated CSV (for example for flashcards), exports inflection tables as YAML or JSON and opens a document in your own editor, always by document id, from any directory.
 
 It is for one person who keeps such a data set and works in a terminal on Linux, Windows or Android (Termux). Language and script codes are declared in definition files, not built into the tool, so `ff check` can verify that the data is consistent.
 
 What `ff` is not:
 
-- It does not edit data itself. `ff edit` only starts the editor you configured, and `ff export -o` only writes new CSV files (it never overwrites a file unless you pass `--force`).
-- It exports only CSV. There are no other export formats, no import, no translation and no merging of data.
+- It does not edit data itself. `ff edit` only starts the editor you configured, and `ff export -o` only writes new files (it never overwrites a file unless you pass `--force`).
+- It exports CSV (vocabulary, model) and YAML or JSON (inflection) only. There are no other export formats, no import, no translation and no merging of data.
 - It reads only `.ff` files. Legacy `.txt` files next to the data are ignored.
 
 ## Build
@@ -33,12 +33,12 @@ The samples in this file use the fixtures in this repository. Run them from the 
 2. `PHRASEFORGE_PATH`, a list of directories separated by the OS path separator (`:` on Linux, macOS and Termux, `;` on Windows). The variable carries the PhraseForge prefix because other PhraseForge tools share it.
 3. `path = [...]` in the config file.
 
-If none is set, `ff` fails with exit code 2:
+If none is set, `ff` fails with exit code 3:
 
 ```
 $ ff list documents
 [stderr] ff: error: no data path configured (use --path, PHRASEFORGE_PATH or the config file)
-[exit 2]
+[exit 3]
 ```
 
 The same data path from the environment (relative to the current directory):
@@ -78,12 +78,12 @@ editor = ["emacsclient", "-n"]
 
 Rules:
 
-- A missing config file is fine. An invalid one is an error that names the file and line, and exits 2 (here the file contains only `path = [`):
+- A missing config file is fine. An invalid one is an error that names the file and line, and exits 3 (here the file contains only `path = [`):
 
 ```
 $ FF_CONFIG=.agent/tmp/bad.toml ff list scripts
 [stderr] ff: error: .agent/tmp/bad.toml:1: unclosed array, expected `]`
-[exit 2]
+[exit 3]
 ```
 
 - `path` is read only when `--path` and `PHRASEFORGE_PATH` are both empty; `editor` is read only when `--editor` and `FF_EDITOR` give nothing.
@@ -114,20 +114,20 @@ latn  Latin            2          0
 4. the environment variable `VISUAL`
 5. the environment variable `EDITOR`
 
-If none is set, `ff` exits with code 2 and names every place (the config path is the resolved one):
+If none is set, `ff` exits with code 3 and names every place (the config path is the resolved one):
 
 ```
 $ ff edit vocabulary demo-hsk -t eng -p tests/fixtures/data
 [stderr] ff: error: no editor configured (use --editor, FF_EDITOR, `editor` in .agent/tmp/nonexistent.toml, VISUAL or EDITOR)
-[exit 2]
+[exit 3]
 ```
 
 How the command is built:
 
 - `--editor`, `FF_EDITOR`, `VISUAL` and `EDITOR` are split on whitespace. There is no quote handling and no shell: `--editor "my editor"` is two words.
 - In the config file, `editor` is either a string (split on whitespace the same way) or a list of strings: the program, then its arguments, used as written. Use the list form for a program path that contains spaces, for example `editor = ["my editor", "--wait"]`.
-- The document path is appended as the last argument. `ff` waits for the editor and exits with its exit status (1 if the editor was killed by a signal). A command that returns at once, such as `emacsclient -n`, works.
-- If the program cannot be started, `ff` exits 2 and names the program and where it came from (`--editor`, `FF_EDITOR`, the config file, `VISUAL` or `EDITOR`).
+- The document path is appended as the last argument. `ff` waits for the editor. If the editor exits with 0, so does `ff`; if it exits with another status or is killed by a signal, `ff` prints an error and exits 4. A command that returns at once, such as `emacsclient -n`, works.
+- If the program cannot be started, `ff` exits 4 and names the program and where it came from (`--editor`, `FF_EDITOR`, the config file, `VISUAL` or `EDITOR`).
 - UNVERIFIED (Windows, not tried): an editor that exists only as a `.cmd` or `.bat` file may have to be named with its extension, for example `code.cmd`.
 
 Sample with an editor given in the config file (`.agent/tmp/editor.toml` contains `editor = ["echo", "opened:"]`), and with `FF_EDITOR` taking precedence over it:
@@ -164,9 +164,11 @@ What completes:
 
 - Subcommands, long and short flags, and the shell names of `ff completions`.
 - The document TYPE (the first positional of `export` and `edit`).
-- Document ids: for `export` and `edit` the ids of that TYPE, for `check` and `list` all ids. They are narrowed by the `-l`, `-t` and `--script` you already typed. `-d` completes the same ids.
+- Document ids: for `export` and `edit` the ids of that TYPE, for `list inflections` the ids of inflection documents, for `check` and the other `list` commands all ids. They are narrowed by the `-l`, `-t` and `--script` you already typed. `-d` completes the same ids.
 - Codes for `-l`, `-t` and `--script`: the declared definitions plus the codes used by documents.
-- `-s` completes section ids once the typed words identify exactly one document (TYPE, id and filters). After a comma it completes only the next piece.
+- The values of `--format` (`yaml`, `json`) for `export`.
+- The tags of grammar files are not completed (`list grammar` and `describe grammar` complete `-l` only).
+- `-s` completes section ids (entry ids for inflection documents) once the typed words identify exactly one document (TYPE, id and filters). After a comma it completes only the next piece.
 - `-o`, `--editor` and `-p` offer nothing from `ff`; bash falls back to file names.
 
 Completing ids, codes and sections reads every `.ff` file, so it takes about a second or two on a large data set (the author's has about 157 files). Subcommands, flags and TYPE names need no data.
@@ -179,74 +181,17 @@ ff completions powershell | Out-String | Invoke-Expression
 
 To make it permanent, add the same line to your PowerShell profile (the file named by `$PROFILE`). The script calls the same completer as Bash, so it should offer the same candidates; this is not verified.
 
-## Data format
+## Data formats
 
-A `.ff` file is a YAML header, then sections that start with an `=== id ===` line (the fence must be at least 6 characters). Header fields:
+The file formats are described in the pages of the `doc/` folder; each format is described in exactly one place:
 
-- `document`: the document id. It is not unique across files; a document is identified by its id, type, data language and script, translation language and script, and its path.
-- `type`: `vocabulary`, `text`, `dialog` or `model`.
-- `description`: free text.
-- `data`: `language` and `script` codes of the content.
-- `translation`: `language` and `script` codes of the translations (used by vocabulary and model files).
-
-Vocabulary example (`tests/fixtures/data/cmn-hans/demo-vocabulary-eng-latn.ff`):
-
-```
-document: demo-hsk
-type: vocabulary
-description: Mandarin demo with grammar tags, transcriptions and a line without translation
-data:
-  language: cmn
-  script: hans
-translation:
-  language: eng
-  script: latn
-
-=== v01 ===
-你好 {interj} [nǐ hǎo] = hello; hi (greeting)
-的 [de] = of; ~'s (possessive particle)
-们 [-men]
-```
-
-Vocabulary line shape: `phrase {grammar} [transcription] = tr1; tr2 (notes)`.
-
-- The translation separator is the first `=` outside any `[...]` and `{...}`.
-- Translations are split on `;` and trimmed. A trailing `(...)` on the translation side is split into notes.
-- The grammar tag is free text.
-- A `model` file uses the same line shape without grammar: `phrase [transcription] = translation (notes)`.
-
-Text and dialog files:
-
-- A section may start with a `# title` line; the title is optional.
-- In a dialog, a non-indented line `@Name:` starts a turn of that speaker, and `--:` starts a turn with no speaker. Lines indented by two spaces or a tab are the turn body; a blank line ends a paragraph.
-- Other lines (for example an indented line before any turn) are narration.
-
-Language and Script definition files are plain YAML with the extension `.ff` and no `===` sections. The top-level `type` is `language` or `script`; each item has `code`, `name` and an optional `description` (`tests/fixtures/defs/scripts.ff`):
-
-```
-type: script
-items:
-  - code: hans
-    name: Simplified Han
-  - code: hant
-    name: Traditional Han
-```
-
-The top-level `type` decides what kind of file it is: `vocabulary`, `text`, `dialog` and `model` are data files, `language` and `script` are definition files, anything else is an error. Only files with the extension `.ff` are read.
-
-### CSV format
-
-`ff export` writes this format for `vocabulary` and `model` documents:
-
-- UTF-8 without a byte order mark, LF line endings (also on Windows), TAB-separated, no quoting.
-- The first row is the header `Phrase<TAB>Grammar<TAB>Transcription<TAB>Translation<TAB>Notes`.
-- Each exported section starts with a one-cell comment row `# === <section id> ===` (no trailing tabs), followed by one row per entry.
-- An entry row has Phrase; Grammar (or empty); Transcription (or empty); the translations joined with `; `; the notes joined with `; `. An empty cell keeps its tabs. An entry without a translation has an empty Translation cell.
-- A TAB inside a field becomes a single space.
-- A `model` document exports with the same five columns and an empty Grammar column.
-- `text` and `dialog` documents have no CSV format.
-
-The samples below show a TAB as `<TAB>` (the `perl` filter in the command only does that for display; without it the output has real tabs).
+- [doc/ff-container.md](doc/ff-container.md): the `.ff` container (header, `=== id ===` sections, `//` comments).
+- [doc/document-bodies.md](doc/document-bodies.md): the bodies of vocabulary, model, text and dialog documents (line shapes, translations, notes, speakers).
+- [doc/definition-files.md](doc/definition-files.md): the language and script definition files.
+- [doc/grammar-definition.md](doc/grammar-definition.md): the grammar definition file (word classes, categories, values; `ff list grammar`, `ff describe grammar`).
+- [doc/grammar-tags.md](doc/grammar-tags.md): the `{Grammar}` tag of vocabulary lines and its checks.
+- [doc/inflection-tables.md](doc/inflection-tables.md): inflection tables (document type `inflection`: several words per file, tags assembled from the lemma line, `##` blocks and form lines).
+- [doc/export-formats.md](doc/export-formats.md): the export formats (CSV for vocabulary and model, YAML and JSON for inflection).
 
 ## Commands
 
@@ -254,7 +199,7 @@ All of these accept `-p/--path DIR` (repeatable) and `-h/--help`; `ff -V` prints
 
 ### Shared options
 
-| Option | Short | `list documents` | `list vocabulary` | `list languages`, `list scripts` | `check` | `export` | `edit` |
+| Option | Short | `list documents` | `list vocabulary`, `list inflections` | `list languages`, `list scripts` | `check` | `export` | `edit` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `--path DIR` | `-p` | yes | yes | yes | yes | yes | yes |
 | positional DOCUMENT | | yes | yes | no | yes | yes (optional) | yes (required) |
@@ -265,17 +210,18 @@ All of these accept `-p/--path DIR` (repeatable) and `-h/--help`; `ff -V` prints
 | `--section ID[,ID]` | `-s` | no | yes | no | no | yes | no |
 | `--output FILE\|DIR/` | `-o` | no | no | no | no | yes | no |
 | `--force` | none | no | no | no | no | yes | no |
+| `--format yaml\|json` | none | no | no | no | no | yes (inflection only) | no |
 | `--editor CMD` | none | no | no | no | no | no | yes |
 | positional TYPE | | no | no | no | no | yes (required, first) | yes (required, first) |
 
-`ff completions SHELL` takes only `-p`.
+`ff list grammar` and `ff describe grammar` take only `-p` and a required `-l/--language`; `ff completions SHELL` takes only `-p`.
 
 Ergonomics:
 
 - The same filters work everywhere: `-l/--language` and `--script` select the language and script of the data, `-t/--translation` the language of the translation (a document without a translation never matches), and the DOCUMENT id is exact. They combine with AND. Giving the DOCUMENT both as the positional and as `-d` is a usage error (exit 2).
-- `export` and `edit` take the document TYPE first, then the optional DOCUMENT: `ff export TYPE [DOCUMENT]`, `ff edit TYPE DOCUMENT`. TYPE is `vocabulary`, `text`, `dialog` or `model`. It is required and has no default, because the same id normally exists in several types, scripts and translations, and an explicit type keeps the command unambiguous. A missing or unknown TYPE is a usage error (exit 2) that lists the valid types.
+- `export` and `edit` take the document TYPE first, then the optional DOCUMENT: `ff export TYPE [DOCUMENT]`, `ff edit TYPE DOCUMENT`. TYPE is `vocabulary`, `text`, `dialog`, `model` or `inflection` (`ff export inflection` needs `--format yaml` or `--format json`). It is required and has no default, because the same id normally exists in several types, scripts and translations, and an explicit type keeps the command unambiguous. A missing or unknown TYPE is a usage error (exit 2) that lists the valid types.
 - When the filters match several documents of that type, `export` and `edit` use the first by path order and say so on stderr (`; N more match, narrow with --language/--translation/--script`). `check` and `list` cover all matches instead.
-- Remaining inconsistencies: `-s` means section (not script, which is long only); zero matches are exit 0 for `list` but exit 2 for `check`, `export` and `edit`; `--translation` matches the language only.
+- Remaining inconsistencies: `-s` means section (not script, which is long only); zero matches are exit 0 for `list` but a usage error (exit 2) for `check`, `export` and `edit`; `--translation` matches the language only.
 
 ### list documents
 
@@ -291,7 +237,7 @@ demo-hsk      vocabulary  cmn-hans  pol-latn     1         1      tests/fixtures
 demo-isaenko  dialog      cmn-hant  -            1         3      tests/fixtures/data/cmn-hant/demo-dialog-speakerless.ff
 ```
 
-ITEMS counts entries for vocabulary and model files, body lines (without the title) for text, and turns plus narration lines for dialog. A DOCUMENT id narrows the list:
+ITEMS counts entries for vocabulary and model files, body lines (without the title) for text, turns plus narration lines for dialog, and form lines for inflection. A DOCUMENT id narrows the list:
 
 ```
 $ ff list documents demo-hsk -p tests/fixtures/data -p tests/fixtures/defs
@@ -327,6 +273,22 @@ demo-hsk  v02  了 [le] = (completed action marker)
 ```
 
 A section id that exists in none of the matched documents is an error (exit 2) that lists the available ids.
+
+### list inflections
+
+One line per entry of the inflection documents, with the same filters and `-s/--section` (the section is the entry id). The columns are the document id, the entry id, the lemma, the lemma tag and the number of form lines, then the path. The sample uses the file `deu-verbs.ff` of [doc/inflection-tables.md](doc/inflection-tables.md):
+
+```
+$ ff list inflections -p ok
+DOCUMENT   ID        LEMMA     TAG      FORMS  PATH
+deu-verbs  gehen     gehen     V        5      ok/deu-verbs.ff
+deu-verbs  sein      sein      V irreg  3      ok/deu-verbs.ff
+deu-verbs  der Hund  der Hund  N m      3      ok/deu-verbs.ff
+```
+
+### list grammar, describe grammar
+
+`ff list grammar -l LANG` prints the classes and categories of a language as two tables (tags and names only). `ff describe grammar -l LANG [TAG...]` prints names, descriptions and tests as markdown; with no TAG it covers everything. Both read the grammar definition file of the language ([doc/grammar-definition.md](doc/grammar-definition.md), with samples). For a language without a grammar file they print nothing and exit 0; a TAG that is not defined is exit 2.
 
 ### list languages, list scripts
 
@@ -424,9 +386,13 @@ tests/fixtures/bad/unknown-type.ff: error[unknown-type]: unknown document type "
 
 Code checks for a kind run only when at least one valid item of that kind was loaded.
 
+The codes of grammar definition files (`grammar-*`), grammar tags (`tag-*`) and inflection tables (`inflection-*`) are listed in [doc/grammar-definition.md](doc/grammar-definition.md), [doc/grammar-tags.md](doc/grammar-tags.md) and [doc/inflection-tables.md](doc/inflection-tables.md).
+
 ### export
 
-`ff export TYPE [DOCUMENT] [filters] [-s ID[,ID]] [-o FILE|DIR/] [--force]` writes the CSV format described above. Before writing, it prints one stderr line that names what it exports: type, id, data language-script, translation language-script (`-` if none), the path and, when several documents matched, how many more. After the CSV, a stderr line `E errors, W warnings; run ff check` counts the problems of the exported documents (it is silent when there are none).
+`ff export TYPE [DOCUMENT] [filters] [-s ID[,ID]] [--format yaml|json] [-o FILE|DIR/] [--force]` writes CSV for `vocabulary` and `model`, and YAML or JSON for `inflection`; the formats are described in [doc/export-formats.md](doc/export-formats.md). Before writing, it prints one stderr line that names what it exports: type, id, data language-script, translation language-script (`-` if none), the path and, when several documents matched, how many more. After the export, a stderr line `E errors, W warnings; run ff check` counts the problems of the exported documents (it is silent when there are none).
+
+The samples below show a TAB as `<TAB>` (the `perl` filter in the command only does that for display; without it the output has real tabs).
 
 To stdout:
 
@@ -517,12 +483,48 @@ $ ff export text demo-cmn -p tests/fixtures/data
 [exit 2]
 ```
 
+`inflection` documents are exported as YAML or JSON; `--format` is required for them and not allowed for `vocabulary` and `model`. The sample uses the file `deu-verbs.ff` of [doc/inflection-tables.md](doc/inflection-tables.md) (the output is cut after the first form; the full format is in [doc/export-formats.md](doc/export-formats.md)):
+
+```
+$ ff export inflection deu-verbs -s sein --format yaml -p ok
+[stderr] exporting inflection deu-verbs (deu-latn -> -) ok/deu-verbs.ff
+document: deu-verbs
+language: deu
+script: latn
+entries:
+- id: sein
+  lemma: sein
+  class: V
+  tag: V irreg
+  translation:
+  - być
+  notes: []
+  forms:
+  - form: ich bin
+    tag: V irreg ind pres 1 sg
+    values:
+      irr: irreg
+      mood: ind
+      tense: pres
+      person: '1'
+      number: sg
+    notes:
+    - irregular
+  ...
+```
+
+```
+$ ff export inflection deu-verbs -p ok
+[stderr] ff: error: exporting inflection documents needs --format yaml or --format json
+[exit 2]
+```
+
 A missing or unknown TYPE, and an id that matches nothing:
 
 ```
 $ ff export demo-hsk -p tests/fixtures/data
-[stderr] error: invalid value 'demo-hsk' for '<vocabulary|text|dialog|model>'
-[stderr]   [possible values: vocabulary, text, dialog, model]
+[stderr] error: invalid value 'demo-hsk' for '<vocabulary|text|dialog|model|inflection>'
+[stderr]   [possible values: vocabulary, text, dialog, model, inflection]
 [stderr] 
 [stderr] For more information, try '--help'.
 [exit 2]
@@ -551,7 +553,7 @@ $ ff export vocabulary demo-hsk -t eng -p tests/fixtures/data -o .agent/tmp/out/
 ```
 $ ff export vocabulary demo-hsk -t eng -p tests/fixtures/data -o .agent/tmp/out/hsk.csv
 [stderr] ff: error: .agent/tmp/out/hsk.csv already exists; use --force to overwrite
-[exit 2]
+[exit 4]
 ```
 
 ```
@@ -563,10 +565,10 @@ $ ff export vocabulary demo-hsk -t eng -p tests/fixtures/data -o .agent/tmp/out/
 ```
 $ ff export vocabulary demo-hsk -t eng -p tests/fixtures/data -o .agent/tmp/missing/hsk.csv
 [stderr] ff: error: cannot write .agent/tmp/missing/hsk.csv: No such file or directory (os error 2)
-[exit 2]
+[exit 4]
 ```
 
-`-o DIR/` (a path that ends in a separator, or an existing directory) writes `<file name of the .ff, with extension .csv>` into that directory:
+`-o DIR/` (a path that ends in a separator, or an existing directory) writes `<file name of the .ff, with extension .csv>` (`.yaml` or `.json` for an inflection export) into that directory:
 
 ```
 $ ff export vocabulary demo-hsk -t eng -p tests/fixtures/data -o .agent/tmp/out/
@@ -609,7 +611,7 @@ Existing files stop the whole export, again unless `--force` is given:
 ```
 $ ff export vocabulary -p tests/fixtures/export/all -o .agent/tmp/out/all/
 [stderr] ff: error: 2 output files already exist: .agent/tmp/out/all/a-one.csv, .agent/tmp/out/all/b-two.csv; use --force to overwrite
-[exit 2]
+[exit 4]
 ```
 
 ```
@@ -627,14 +629,14 @@ $ mkdir -p .agent/tmp/out/multi
 ```
 $ ff export vocabulary -p tests/fixtures/export/multi -o .agent/tmp/out/multi/
 [stderr] ff: error: documents with the same file name would overwrite each other: .agent/tmp/out/multi/demo-multi.csv (from tests/fixtures/export/multi/a-cyrl/demo-multi.ff, tests/fixtures/export/multi/b-latn/demo-multi.ff, tests/fixtures/export/multi/c-latn/demo-multi.ff)
-[exit 2]
+[exit 4]
 ```
 
 With `-s` in export-all, a document that has none of the selected sections is skipped with a stderr line; an id that exists in no matched document is an error. `--force` without `-o` is ignored.
 
 ### edit
 
-`ff edit TYPE DOCUMENT [filters] [--editor CMD]` opens the document's `.ff` file in your editor (see Configuration, Editor), from any directory. It works for every type. DOCUMENT is required. Like `export`, it prints one stderr line before the editor starts, and uses the first match when several documents match. It exits with the editor's exit status.
+`ff edit TYPE DOCUMENT [filters] [--editor CMD]` opens the document's `.ff` file in your editor (see Configuration, Editor), from any directory. It works for every type. DOCUMENT is required. Like `export`, it prints one stderr line before the editor starts, and uses the first match when several documents match. It exits 0 when the editor exits 0; any other editor status, or a signal, is exit 4.
 
 ```
 $ ff edit vocabulary demo-hsk -t eng -p tests/fixtures/data --editor echo
@@ -654,13 +656,14 @@ $ ff edit vocabulary -p tests/fixtures/data --editor echo
 $ ff edit vocabulary demo-hsk -p tests/fixtures/data --editor nonexistent-editor
 [stderr] editing vocabulary demo-hsk (cmn-hans -> eng-latn) tests/fixtures/data/cmn-hans/demo-vocabulary-eng-latn.ff; 1 more match, narrow with --language/--translation/--script
 [stderr] ff: error: cannot start editor 'nonexistent-editor' (from --editor): No such file or directory (os error 2)
-[exit 2]
+[exit 4]
 ```
 
 ```
 $ ff edit vocabulary demo-hsk -t eng -p tests/fixtures/data --editor false
 [stderr] editing vocabulary demo-hsk (cmn-hans -> eng-latn) tests/fixtures/data/cmn-hans/demo-vocabulary-eng-latn.ff
-[exit 1]
+[stderr] ff: error: editor 'false' exited with status 1
+[exit 4]
 ```
 
 ### completions
@@ -689,11 +692,13 @@ $ ff completions zsh
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success (for `check`: no errors; warnings are allowed; for `edit`: the editor exited with 0). |
-| 1 | `ff check` found at least one error. For `ff edit`, the exit status of the editor (1 also if it was killed by a signal). |
-| 2 | An I/O, configuration or command-line failure (no data path, no match for `check`, `export` or `edit`, invalid option, a file that already exists, an editor that cannot start). |
+| 0 | Success (for `check`: no errors; warnings are allowed). |
+| 1 | Data errors: `ff check` found at least one error. |
+| 2 | Wrong usage: a command-line error from the parser, an unknown TAG or section id, a selection that matches nothing where a match is required (`check`, `export`, `edit`), a missing or unknown TYPE, a DOCUMENT given twice, `ff export text` or `dialog`, `--format` missing for `inflection` or given for `vocabulary` or `model`, export-all without `-o DIR/` or with `-o` naming a file, `ff edit` without DOCUMENT. |
+| 3 | Configuration errors: an invalid config file, no data path configured, no editor configured. |
+| 4 | Other runtime errors: a data path or file that cannot be read, a missing output directory, an output file that already exists (without `--force`), two documents writing the same file name, an output file that cannot be written, an editor that cannot be started, or that exits with a non-zero status or is killed by a signal. |
 
-`ff edit` passes the editor's own exit status through (0 to 255), so a code other than 0 or 1 can come from the editor. A closed output pipe (`ff export ... | head -1`) is treated as a normal end and exits 0.
+`ff list grammar` and `ff describe grammar` without a TAG print nothing and exit 0 for a language that has no grammar file; an unknown TAG is exit 2, also then. A closed output pipe (`ff export ... | head -1`) is treated as a normal end and exits 0.
 
 ## Known limitations
 
@@ -704,7 +709,6 @@ $ ff completions zsh
 - The check for two documents writing the same file name is case-sensitive. On a case-insensitive file system (Windows, default macOS) `A.csv` and `a.csv` pass it, and the second write then fails with "already exists" after the first file was written.
 - `-o FILE --force` can overwrite any file, including a `.ff` data file; there is no guard.
 - `export` and `edit` silently use the first of several matches (the stderr line reports it); narrow with `-l`, `-t` or `--script`.
-- Inflection tables are not a document type yet, so they cannot be exported or edited by type.
 - Completing values is slow on a large data set (it parses every file).
 - UNVERIFIED: Windows and Termux (config location, `\` as a separator in `-o`, editor launch, the `.cmd` and `.bat` note), the Android build, the PowerShell completion script, an interactive bash TAB and bash 5.
 

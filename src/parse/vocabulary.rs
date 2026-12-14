@@ -14,6 +14,7 @@ const TRANSLATION_SEPARATOR: char = '=';
 const TRANSLATION_DELIMITER: char = ';';
 const NOTES_OPEN: char = '(';
 const NOTES_CLOSE: char = ')';
+const COMMENT_MARK: &str = "//";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LineKind {
@@ -46,13 +47,13 @@ impl fmt::Display for Brackets {
 
 /// The parts of one body line, before they are turned into a vocabulary or model entry.
 #[derive(Debug, PartialEq, Eq)]
-struct BodyLine {
-    phrase: String,
-    grammar: Option<String>,
-    transcription: Option<String>,
-    translations: Vec<String>,
-    notes: Vec<String>,
-    has_separator: bool,
+pub(super) struct BodyLine {
+    pub(super) phrase: String,
+    pub(super) grammar: Option<String>,
+    pub(super) transcription: Option<String>,
+    pub(super) translations: Vec<String>,
+    pub(super) notes: Vec<String>,
+    pub(super) has_separator: bool,
     unbalanced: Vec<Brackets>,
 }
 
@@ -98,7 +99,7 @@ fn parse_sections<T>(
         for raw in section
             .lines
             .iter()
-            .filter(|raw| !raw.text.trim().is_empty())
+            .filter(|raw| !raw.text.trim().is_empty() && !is_comment(raw.text))
         {
             let text = raw.text.trim();
             let line = parse_line(text);
@@ -114,8 +115,14 @@ fn parse_sections<T>(
     (parsed_sections, diagnostics)
 }
 
+/// A whole line whose first non-blank characters are `//`. A fence line always starts with `===`,
+/// so a commented `=== id ===` is never a section start and stays in the section above it.
+pub(super) fn is_comment(text: &str) -> bool {
+    text.trim_start().starts_with(COMMENT_MARK)
+}
+
 /// `text` must be trimmed and non-empty.
-fn parse_line(text: &str) -> BodyLine {
+pub(super) fn parse_line(text: &str) -> BodyLine {
     let (left, right) = match find_separator(text) {
         Some(index) => (
             &text[..index],
@@ -211,11 +218,31 @@ fn split_notes(text: &str) -> (Vec<String>, Vec<String>) {
     }
 }
 
-fn split_pieces(text: &str) -> Vec<String> {
+pub(super) fn split_pieces(text: &str) -> Vec<String> {
     text.split(TRANSLATION_DELIMITER)
         .map(str::trim)
         .filter(|piece| !piece.is_empty())
         .map(String::from)
+        .collect()
+}
+
+/// One `unbalanced-bracket` error per bracket pair that is not balanced before the `=`.
+pub(super) fn unbalanced_diagnostics(
+    path: &Path,
+    number: u32,
+    text: &str,
+    line: &BodyLine,
+) -> Vec<Diagnostic> {
+    line.unbalanced
+        .iter()
+        .map(|brackets| {
+            Diagnostic::error(
+                path,
+                Some(number),
+                "unbalanced-bracket",
+                format!("unbalanced {brackets} in \"{text}\""),
+            )
+        })
         .collect()
 }
 
@@ -226,15 +253,7 @@ fn line_diagnostics(
     line: &BodyLine,
     kind: LineKind,
 ) -> Vec<Diagnostic> {
-    let mut diagnostics = Vec::new();
-    for brackets in &line.unbalanced {
-        diagnostics.push(Diagnostic::error(
-            path,
-            Some(number),
-            "unbalanced-bracket",
-            format!("unbalanced {brackets} in \"{text}\""),
-        ));
-    }
+    let mut diagnostics = unbalanced_diagnostics(path, number, text, line);
     if kind == LineKind::Model && line.grammar.is_some() {
         diagnostics.push(Diagnostic::warning(
             path,
@@ -530,6 +549,43 @@ mod tests {
             rendered(&diagnostics),
             ["v.ff:5: warning[vocab-no-translation]: \"c\" has no \" = translation\""]
         );
+    }
+
+    #[test]
+    fn comment_lines_are_skipped_without_validation_and_keep_real_line_numbers() {
+        let raw = sections(&[
+            (2, "// {unbalanced [too"),
+            (3, "   // indented"),
+            (4, "a = b"),
+            (5, "//=== x ==="),
+            (6, "c"),
+            (7, "// done\r"),
+        ]);
+        let (parsed, diagnostics) = parse_vocabulary(Path::new("v.ff"), &raw);
+        let lines: Vec<_> = parsed[0].items.iter().map(|entry| entry.line).collect();
+        assert_eq!(lines, [4, 6]);
+        assert_eq!(
+            rendered(&diagnostics),
+            ["v.ff:6: warning[vocab-no-translation]: \"c\" has no \" = translation\""]
+        );
+    }
+
+    #[test]
+    fn double_slash_inside_a_line_stays_text() {
+        let raw = sections(&[(2, "see http://x.y = a // b")]);
+        let (parsed, diagnostics) = parse_vocabulary(Path::new("v.ff"), &raw);
+        assert!(diagnostics.is_empty());
+        assert_eq!(parsed[0].items[0].phrase, "see http://x.y");
+        assert_eq!(parsed[0].items[0].translations, ["a // b"]);
+    }
+
+    #[test]
+    fn model_bodies_skip_comment_lines_too() {
+        let raw = sections(&[(2, "// note"), (3, "a = b")]);
+        let (parsed, diagnostics) = parse_model(Path::new("m.ff"), &raw);
+        assert!(diagnostics.is_empty());
+        assert_eq!(parsed[0].items.len(), 1);
+        assert_eq!(parsed[0].items[0].line, 3);
     }
 
     #[test]

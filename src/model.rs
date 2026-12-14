@@ -10,6 +10,7 @@ pub enum DocType {
     Text,
     Dialog,
     Model,
+    Inflection,
 }
 
 impl fmt::Display for DocType {
@@ -19,6 +20,7 @@ impl fmt::Display for DocType {
             DocType::Text => "text",
             DocType::Dialog => "dialog",
             DocType::Model => "model",
+            DocType::Inflection => "inflection",
         };
         f.write_str(name)
     }
@@ -222,12 +224,59 @@ pub struct DialogSection {
     pub dialog: Dialog,
 }
 
+/// The lemma line of an inflection entry: `phrase {class and fixed values} [transcription] = translation (notes)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lemma {
+    pub phrase: String,
+    /// The text between `{` and `}`: the class tag and optional values.
+    pub tag: Option<String>,
+    pub transcription: Option<String>,
+    pub translations: Vec<String>,
+    pub notes: Vec<String>,
+    /// 1-based line number in the file.
+    pub line: u32,
+}
+
+/// A `##` line: the value tags that stay active until the next `##` or `===` (empty when bare).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TagBlock {
+    pub tags: String,
+    pub line: u32,
+}
+
+/// A form line: `form {line tags} [transcription] (notes)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Form {
+    pub text: String,
+    /// The text between `{` and `}` of this line only.
+    pub tag: Option<String>,
+    /// The tags of the `##` line in force; empty before the first block or after a bare `##`.
+    pub block_tags: String,
+    pub transcription: Option<String>,
+    pub notes: Vec<String>,
+    /// 1-based line number in the file.
+    pub line: u32,
+}
+
+/// One word or phrase of an inflection table: the lemma line, the `##` blocks and the forms.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InflectionEntry {
+    pub id: String,
+    /// 1-based line number of the fence.
+    pub line: u32,
+    /// `None` when the entry has no content line (reported by `ff check`).
+    pub lemma: Option<Lemma>,
+    pub blocks: Vec<TagBlock>,
+    pub forms: Vec<Form>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Body {
     Vocabulary(Vec<Section<VocabularyEntry>>),
     Model(Vec<Section<ModelEntry>>),
     Text(Vec<TextSection>),
     Dialog(Vec<DialogSection>),
+    Inflection(Vec<InflectionEntry>),
 }
 
 impl Body {
@@ -237,6 +286,7 @@ impl Body {
             Body::Model(sections) => sections.len(),
             Body::Text(sections) => sections.len(),
             Body::Dialog(sections) => sections.len(),
+            Body::Inflection(entries) => entries.len(),
         }
     }
 
@@ -245,18 +295,20 @@ impl Body {
         match self {
             Body::Vocabulary(sections) => sections.iter().map(|s| s.items.len()).sum(),
             Body::Model(sections) => sections.iter().map(|s| s.items.len()).sum(),
-            Body::Text(_) | Body::Dialog(_) => 0,
+            Body::Text(_) | Body::Dialog(_) | Body::Inflection(_) => 0,
         }
     }
 
     /// The ITEMS column of `ff list documents`: entries for vocabulary and model, body lines for
-    /// text (titles are not counted), turns plus narration lines for dialog.
+    /// text (titles are not counted), turns plus narration lines for dialog, forms for inflection
+    /// (lemma lines are not counted).
     pub fn item_count(&self) -> usize {
         match self {
             Body::Vocabulary(sections) => sections.iter().map(|s| s.items.len()).sum(),
             Body::Model(sections) => sections.iter().map(|s| s.items.len()).sum(),
             Body::Text(sections) => sections.iter().map(|s| s.text.lines.len()).sum(),
             Body::Dialog(sections) => sections.iter().map(|s| s.dialog.items.len()).sum(),
+            Body::Inflection(entries) => entries.iter().map(|entry| entry.forms.len()).sum(),
         }
     }
 }

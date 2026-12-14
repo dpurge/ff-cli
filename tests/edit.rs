@@ -40,7 +40,10 @@ fn a_missing_type_is_a_usage_error_listing_the_types() {
     let output = edit(&["demo-hsk", "-p", DATA]);
 
     assert_eq!(output.status.code(), Some(2));
-    assert!(stderr_of(&output).contains("[possible values: vocabulary, text, dialog, model]"));
+    assert!(
+        stderr_of(&output)
+            .contains("[possible values: vocabulary, text, dialog, model, inflection]")
+    );
 }
 
 #[test]
@@ -78,7 +81,7 @@ fn without_any_editor_the_error_names_the_five_places() {
         |_| {},
     );
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(3));
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
         format!("{NO_EDITOR_START}{}, VISUAL or EDITOR)\n", config.display())
@@ -86,7 +89,7 @@ fn without_any_editor_the_error_names_the_five_places() {
 }
 
 #[test]
-fn an_unstartable_program_is_exit_2_naming_the_program_and_the_layer() {
+fn an_unstartable_program_is_exit_4_naming_the_program_and_the_layer() {
     let output = edit(&[
         "vocabulary",
         "demo-hsk",
@@ -98,7 +101,7 @@ fn an_unstartable_program_is_exit_2_naming_the_program_and_the_layer() {
         DATA,
     ]);
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.status.code(), Some(4));
     let stderr = stderr_of(&output);
     assert!(
         stderr.contains(
@@ -176,8 +179,8 @@ mod with_a_real_editor {
     }
 
     #[test]
-    fn exit_status_1_is_propagated() {
-        assert_eq!(run("false").status.code(), Some(1));
+    fn an_editor_that_exits_with_1_is_exit_4() {
+        assert_eq!(run("false").status.code(), Some(4));
     }
 
     /// Runs the editor given as a config-file array (the only way to pass an argument with spaces).
@@ -193,17 +196,17 @@ mod with_a_real_editor {
     }
 
     #[test]
-    fn an_arbitrary_exit_status_is_propagated() {
+    fn an_editor_exit_status_is_not_passed_on_but_is_exit_4() {
         let output = run_with_config_array(r#"["sh", "-c", "exit 3"]"#);
 
-        assert_eq!(output.status.code(), Some(3));
+        assert_eq!(output.status.code(), Some(4));
     }
 
     #[test]
-    fn a_signal_killed_editor_gives_exit_1() {
+    fn a_signal_killed_editor_is_exit_4() {
         let output = run_with_config_array(r#"["sh", "-c", "kill -9 $$"]"#);
 
-        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(output.status.code(), Some(4));
     }
 
     #[test]
@@ -260,7 +263,7 @@ mod with_a_real_editor {
         let by_flag = edit_with(&with_flag, &config, |command| {
             command.env("FF_EDITOR", "true");
         });
-        assert_eq!(by_flag.status.code(), Some(1));
+        assert_eq!(by_flag.status.code(), Some(4));
     }
 
     #[test]
@@ -283,6 +286,6 @@ mod with_a_real_editor {
         let by_editor = edit_with(&args, &config, |command| {
             command.env("EDITOR", "false");
         });
-        assert_eq!(by_editor.status.code(), Some(1));
+        assert_eq!(by_editor.status.code(), Some(4));
     }
 }

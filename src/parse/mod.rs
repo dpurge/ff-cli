@@ -1,7 +1,9 @@
 pub mod definition;
 pub mod dialog;
+pub mod grammar;
 pub mod header;
 pub mod header_lines;
+pub mod inflection;
 pub mod text;
 pub mod vocabulary;
 

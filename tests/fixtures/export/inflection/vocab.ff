@@ -1,0 +1,8 @@
+document: vocab
+type: vocabulary
+data:
+  language: deu
+  script: latn
+
+=== a01 ===
+Haus = dom
