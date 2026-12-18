@@ -1,20 +1,16 @@
-pub mod catalog;
 pub mod cli;
 pub mod cmd;
-pub mod codes;
 pub mod config;
-pub mod csv;
-pub mod diag;
-pub mod discover;
 pub mod editor;
 pub mod exit_status;
-pub mod grammar;
-pub mod inflection_check;
 pub mod inflection_export;
-pub mod model;
 pub mod output;
-pub mod parse;
-pub mod select;
+
+// The data library lives in `ff-core`; its modules are re-exported so the CLI modules keep their
+// `crate::model`, `crate::select`, ... paths.
+pub use ff_core::{
+    catalog, codes, csv, diag, discover, grammar, inflection_check, model, parse, select,
+};
 
 use std::fmt;
 use std::io::{self, Write};
@@ -27,6 +23,7 @@ use editor::EditorSource;
 use exit_status::ExitStatus;
 use model::{DefinitionKind, DocType};
 use select::ResolveError;
+use select::{SectionArgs, Selection};
 
 const MAX_LISTED_IDS: usize = 20;
 
@@ -312,13 +309,18 @@ pub fn run(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<Outc
             let catalog = Catalog::load(&paths)?;
             match kind {
                 ListKind::Documents(selection) => {
-                    cmd::list::list_documents(&catalog, selection, out, err)?;
+                    cmd::list::list_documents(
+                        &catalog,
+                        &Selection::from(selection.clone()),
+                        out,
+                        err,
+                    )?;
                 }
                 ListKind::Vocabulary(args) => {
                     cmd::list::list_vocabulary(
                         &catalog,
-                        &args.selection,
-                        &args.sections,
+                        &Selection::from(args.selection.clone()),
+                        &SectionArgs::from(args.sections.clone()),
                         out,
                         err,
                     )?;
@@ -326,8 +328,8 @@ pub fn run(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<Outc
                 ListKind::Inflections(args) => {
                     cmd::list::list_inflections(
                         &catalog,
-                        &args.selection,
-                        &args.sections,
+                        &Selection::from(args.selection.clone()),
+                        &SectionArgs::from(args.sections.clone()),
                         out,
                         err,
                     )?;
@@ -357,16 +359,18 @@ pub fn run(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<Outc
             }
             Ok(Outcome::Clean)
         }
-        Command::Check(selection) => {
-            cmd::check::check(&config::resolve_data_paths(&cli.paths)?, selection, out)
-        }
+        Command::Check(selection) => cmd::check::check(
+            &config::resolve_data_paths(&cli.paths)?,
+            &Selection::from(selection.clone()),
+            out,
+        ),
         Command::Export(args) => {
             let catalog = Catalog::load(&config::resolve_data_paths(&cli.paths)?)?;
             cmd::export::export(
                 &catalog,
-                args.doc_type,
-                &args.selection,
-                &args.sections,
+                args.doc_type.into(),
+                &Selection::from(args.selection.clone()),
+                &SectionArgs::from(args.sections.clone()),
                 &args.output,
                 out,
                 err,
@@ -374,16 +378,17 @@ pub fn run(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<Outc
             Ok(Outcome::Clean)
         }
         Command::Edit(args) => {
-            if args.selection.document_id().is_none() {
+            let selection = Selection::from(args.selection.clone());
+            if selection.document_id().is_none() {
                 return Err(RunError::EditNeedsDocument {
-                    doc_type: args.doc_type,
+                    doc_type: args.doc_type.into(),
                 });
             }
             let catalog = Catalog::load(&config::resolve_data_paths(&cli.paths)?)?;
             cmd::edit::edit(
                 &catalog,
-                args.doc_type,
-                &args.selection,
+                args.doc_type.into(),
+                &selection,
                 args.editor.as_deref(),
                 err,
             )

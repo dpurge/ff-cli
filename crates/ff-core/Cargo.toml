@@ -1,0 +1,12 @@
+[package]
+name = "ff-core"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "ff_core"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+serde_norway.workspace = true

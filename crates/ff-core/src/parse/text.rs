@@ -13,7 +13,7 @@ pub fn parse_text_sections(sections: &[RawSection]) -> Vec<TextSection> {
         .iter()
         .map(|section| TextSection {
             id: section.fence.id.clone(),
-            line: section.fence.line,
+            line: Some(section.fence.line),
             text: parse_text(section),
         })
         .collect()
@@ -56,7 +56,7 @@ pub(super) fn split_title<'l, 'a>(
         Some(title) => {
             let located = Located {
                 value: title.trim().to_string(),
-                line: lines[first].number,
+                line: Some(lines[first].number),
             };
             (Some(located), &lines[first + 1..])
         }
@@ -68,7 +68,7 @@ pub(super) fn split_title<'l, 'a>(
 pub(super) fn located_trimmed(raw: &RawLine) -> Located<String> {
     Located {
         value: raw.text.trim().to_string(),
-        line: raw.number,
+        line: Some(raw.number),
     }
 }
 
@@ -99,7 +99,7 @@ mod tests {
     fn located(value: &str, line: u32) -> Located<String> {
         Located {
             value: value.into(),
-            line,
+            line: Some(line),
         }
     }
 
@@ -166,7 +166,7 @@ mod tests {
         for (line_ending, bom) in [("\r\n", false), ("\n", true), ("\r\n", true)] {
             let (sections, items) = parse_body("# T\n\nx\ny\n", line_ending, bom);
             let text = &sections[0].text;
-            assert_eq!(sections[0].line, 7, "{line_ending:?} bom={bom}");
+            assert_eq!(sections[0].line, Some(7), "{line_ending:?} bom={bom}");
             assert_eq!(
                 text.title,
                 Some(located("T", 8)),

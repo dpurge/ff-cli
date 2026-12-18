@@ -94,14 +94,14 @@ mod tests {
             transcription: None,
             translations: Vec::new(),
             notes: Vec::new(),
-            line: 1,
+            line: Some(1),
         }
     }
 
     fn section(id: &str, items: Vec<VocabularyEntry>) -> Section<VocabularyEntry> {
         Section {
             id: id.into(),
-            line: 1,
+            line: Some(1),
             items,
         }
     }
@@ -206,13 +206,13 @@ mod tests {
     fn a_model_entry_has_an_empty_grammar_cell() {
         let model = Section {
             id: "m01".into(),
-            line: 1,
+            line: Some(1),
             items: vec![ModelEntry {
                 phrase: "שלום".into(),
                 transcription: Some("shalom".into()),
                 translations: vec!["peace".into(), "hello".into()],
                 notes: vec!["greeting".into()],
-                line: 1,
+                line: Some(1),
             }],
         };
         let mut out = Vec::new();

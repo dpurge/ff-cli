@@ -2,7 +2,7 @@
 
 Language and script codes are declared in definition files, not built into the tool. `ff check` compares the codes in document headers with these files. The grammar definition file is a separate kind of file, described in [grammar-definition.md](grammar-definition.md).
 
-A definition file is plain YAML with the extension `.ff` and no `===` sections (for the container of the other `.ff` files, see [ff-container.md](ff-container.md)). The top-level `type` is `language` or `script`; each item has `code`, `name` and an optional `description` (`tests/fixtures/defs/scripts.ff`):
+A definition file is plain YAML with the extension `.ff` and no `===` sections (for the container of the other `.ff` files, see [ff-container.md](ff-container.md)). The top-level `type` is `language` or `script`; each item has `code`, `name` and an optional `description` (`crates/ff-cli/tests/fixtures/defs/scripts.ff`):
 
 ```
 type: script

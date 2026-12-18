@@ -343,7 +343,7 @@ mod tests {
             transcription: transcription.map(String::from),
             translations: translations.iter().map(ToString::to_string).collect(),
             notes: notes.iter().map(ToString::to_string).collect(),
-            line: 1,
+            line: Some(1),
         }
     }
 

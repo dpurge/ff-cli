@@ -304,9 +304,9 @@ mod tests {
         assert_eq!(parsed.header.description, None);
         let sections = vocabulary_sections(parsed);
         assert_eq!(sections[1].id, "a02");
-        assert_eq!(sections[1].line, 9);
+        assert_eq!(sections[1].line, Some(9));
         assert_eq!(sections[1].items[0].phrase, "z");
-        assert_eq!(sections[1].items[0].line, 10);
+        assert_eq!(sections[1].items[0].line, Some(10));
     }
 
     #[test]
@@ -319,8 +319,8 @@ mod tests {
         assert_eq!(parsed.header.translation, Some(lang_script("eng", "latn")));
         let sections = vocabulary_sections(parsed);
         assert_eq!(sections.len(), 1);
-        assert_eq!(sections[0].line, 10);
-        assert_eq!(sections[0].items[0].line, 11);
+        assert_eq!(sections[0].line, Some(10));
+        assert_eq!(sections[0].items[0].line, Some(11));
         assert_eq!(sections[0].items[0].translations, ["y"]);
     }
 

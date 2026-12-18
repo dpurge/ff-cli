@@ -1,7 +1,7 @@
 ---
-version: 1
+version: 2
 status: approved
-updated: 2026-12-11
+updated: 2026-12-18
 ---
 
 # Mission
@@ -12,11 +12,11 @@ PhraseForge is a personal language-learning data set: vocabulary, text, dialog a
 
 ## Users
 
-The owner of the data set, working from a terminal on Windows, Linux and Android (Termux).
+The owner of the data set, working from a terminal on Windows, Linux and Android (Termux), and the scripts of the same person.
 
 ## Value proposition
 
-`ff-cli` builds a single binary, `ff`, that replaces the operations of the Python tool and manages PhraseForge data files directly. Language and script codes are declared in definition files instead of being hardcoded, and the data can be checked for consistency.
+`ff-cli` builds a single binary, `ff`, that replaces the operations of the Python tool and manages PhraseForge data files directly. Language and script codes are declared in definition files instead of being hardcoded, and the data can be checked for consistency. The same data library is usable from Rust and Python, so scripts can read, translate and write the data.
 
 Over time the tool is meant to verify the consistency of the data; export it to csv, yaml, json, markdown, html and pdf; normalize and deduplicate it when aggregating; and move, merge and delete data between files. More goals are expected later.
 

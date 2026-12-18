@@ -64,7 +64,10 @@ impl EntryChecker<'_> {
         }
         for form in &entry.forms {
             let line_tag = form.tag.as_deref().unwrap_or_default();
-            let block_ok = lemma_ok && self.block_problem(&context, &form.block_tags, 0).is_none();
+            let block_ok = lemma_ok
+                && self
+                    .block_problem(&context, &form.block_tags, None)
+                    .is_none();
             if line_tag.is_empty() || !block_ok {
                 continue;
             }
@@ -73,7 +76,12 @@ impl EntryChecker<'_> {
         diagnostics
     }
 
-    fn lemma_problem(&self, context: &EntryContext, phrase: &str, line: u32) -> Option<Diagnostic> {
+    fn lemma_problem(
+        &self,
+        context: &EntryContext,
+        phrase: &str,
+        line: Option<u32>,
+    ) -> Option<Diagnostic> {
         let tag = context.lemma_tag;
         let detail = self.detail_of(tag)?;
         let place = format!("entry \"{}\", lemma \"{phrase}\"", context.id);
@@ -85,7 +93,12 @@ impl EntryChecker<'_> {
     }
 
     /// A class tag in the `##` line, else the first problem of lemma plus block.
-    fn block_problem(&self, context: &EntryContext, block: &str, line: u32) -> Option<Diagnostic> {
+    fn block_problem(
+        &self,
+        context: &EntryContext,
+        block: &str,
+        line: Option<u32>,
+    ) -> Option<Diagnostic> {
         let place = format!("entry \"{}\", line \"## {block}\"", context.id);
         if let Some(token) = self.grammar.class_token(block) {
             return Some(self.class_token_error(&place, token, "a ## line", context, line));
@@ -129,7 +142,7 @@ impl EntryChecker<'_> {
         token: &str,
         where_written: &str,
         context: &EntryContext,
-        line: u32,
+        line: Option<u32>,
     ) -> Diagnostic {
         self.error(
             "inflection-class-token",
@@ -150,8 +163,8 @@ impl EntryChecker<'_> {
         Some((error.kind.code(), error.detail))
     }
 
-    fn error(&self, code: &'static str, line: u32, message: String) -> Diagnostic {
-        Diagnostic::error(self.path, Some(line), code, message)
+    fn error(&self, code: &'static str, line: Option<u32>, message: String) -> Diagnostic {
+        Diagnostic::error(self.path, line, code, message)
     }
 }
 

@@ -34,7 +34,7 @@ pub enum Command {
         kind: DescribeKind,
     },
     /// Report problems in the data files
-    Check(Selection),
+    Check(SelectionOptions),
     /// Write vocabulary or model documents as tab-separated CSV, inflection documents as yaml or json
     #[command(mut_arg(
         "id",
@@ -62,19 +62,93 @@ pub enum Command {
     Complete(CompleteArgs),
 }
 
+/// The document types, as the command line names them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum DocTypeArg {
+    Vocabulary,
+    Text,
+    Dialog,
+    Model,
+    Inflection,
+}
+
+impl From<DocTypeArg> for DocType {
+    fn from(arg: DocTypeArg) -> Self {
+        match arg {
+            DocTypeArg::Vocabulary => DocType::Vocabulary,
+            DocTypeArg::Text => DocType::Text,
+            DocTypeArg::Dialog => DocType::Dialog,
+            DocTypeArg::Model => DocType::Model,
+            DocTypeArg::Inflection => DocType::Inflection,
+        }
+    }
+}
+
+/// The options that select documents by header fields; see `Selection`.
+#[derive(Debug, Default, Clone, Args)]
+pub struct SelectionOptions {
+    /// Document id (same as --document)
+    #[arg(value_name = "DOCUMENT", conflicts_with = "document")]
+    pub id: Option<String>,
+    /// Document id (same as the positional DOCUMENT)
+    #[arg(short = 'd', long)]
+    pub document: Option<String>,
+    /// Language code of the data
+    #[arg(short = 'l', long)]
+    pub language: Option<String>,
+    /// Language code of the translation (documents without a translation never match)
+    #[arg(short = 't', long)]
+    pub translation: Option<String>,
+    /// Script code of the data
+    #[arg(long)]
+    pub script: Option<String>,
+}
+
+impl From<SelectionOptions> for Selection {
+    fn from(options: SelectionOptions) -> Self {
+        Selection {
+            id: options.id,
+            document: options.document,
+            language: options.language,
+            translation: options.translation,
+            script: options.script,
+        }
+    }
+}
+
+/// The `-s/--section` option; see `SectionArgs`.
+#[derive(Debug, Default, Clone, Args)]
+pub struct SectionOptions {
+    /// Section id (repeatable, or comma-separated); sections keep file order and an id matches
+    /// every section that has it
+    #[arg(
+        short = 's',
+        long = "section",
+        value_name = "ID",
+        value_delimiter = ','
+    )]
+    pub ids: Vec<String>,
+}
+
+impl From<SectionOptions> for SectionArgs {
+    fn from(options: SectionOptions) -> Self {
+        SectionArgs { ids: options.ids }
+    }
+}
+
 /// Arguments of `ff export`.
 #[derive(Debug, Args)]
 pub struct ExportArgs {
     // The value name lists the types so that clap's "missing argument" error and usage line show them.
     /// Document type; comes first: ff export TYPE [DOCUMENT]
     #[arg(value_name = "vocabulary|text|dialog|model|inflection", value_enum)]
-    pub doc_type: DocType,
+    pub doc_type: DocTypeArg,
 
     #[command(flatten)]
-    pub selection: Selection,
+    pub selection: SelectionOptions,
 
     #[command(flatten)]
-    pub sections: SectionArgs,
+    pub sections: SectionOptions,
 
     #[command(flatten)]
     pub output: OutputArgs,
@@ -103,10 +177,10 @@ pub struct EditArgs {
     // The value name lists the types so that clap's "missing argument" error and usage line show them.
     /// Document type; comes first: ff edit TYPE DOCUMENT
     #[arg(value_name = "vocabulary|text|dialog|model|inflection", value_enum)]
-    pub doc_type: DocType,
+    pub doc_type: DocTypeArg,
 
     #[command(flatten)]
-    pub selection: Selection,
+    pub selection: SelectionOptions,
 
     /// Editor command; overrides FF_EDITOR, the `editor` key of the config file, VISUAL and EDITOR.
     /// Split on whitespace without quote handling; the document path is appended as the last argument
@@ -136,10 +210,10 @@ pub struct OutputArgs {
 #[derive(Debug, Args)]
 pub struct ListVocabularyArgs {
     #[command(flatten)]
-    pub selection: Selection,
+    pub selection: SelectionOptions,
 
     #[command(flatten)]
-    pub sections: SectionArgs,
+    pub sections: SectionOptions,
 }
 
 /// The shells `ff completions` has a script for.
@@ -166,7 +240,7 @@ pub fn command_tree() -> clap::Command {
 #[derive(Debug, Subcommand)]
 pub enum ListKind {
     /// One row per document
-    Documents(Selection),
+    Documents(SelectionOptions),
     /// One line per vocabulary entry
     Vocabulary(ListVocabularyArgs),
     /// One line per inflection entry

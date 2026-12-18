@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Library for Rust (`ff-core`) and Python (the package `ff`, built from `crates/ff-py`): read the five document types by type, language, translation and id, edit them as plain objects, and create `.ff` files programmatically. A file is only written when `ff check` would accept it; see `doc/library.md` for the install steps and a code sample for each document type.
+- `.ff` writer in `ff-core` (`ff_core::write`): one canonical layout, LF or CRLF, no overwrite unless asked, replacement through a temporary file.
+- Example `cargo run -p ff-core --example rewrite` shows what a canonical rewrite changes in a document.
 - `ff list documents|vocabulary|languages|scripts`, with `--language`, `--script`, `--translation` and `--document` filters on `documents` and `vocabulary`.
 - `ff check` reports problems in `.ff` files as `path:line: error|warning[code]: message`, with a summary line and exit code 1 when it finds errors (see "Exit codes" in the README).
 - Language and Script definition files (plain YAML with the extension `.ff`), used to check the language and script codes in data files.

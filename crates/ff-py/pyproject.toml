@@ -1,0 +1,17 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "phraseforge-ff"
+version = "2026.12.0"
+description = "Read, edit and write PhraseForge .ff data files; the same library as the ff command"
+requires-python = ">=3.12"
+dynamic = []
+
+[tool.maturin]
+python-source = "python"
+module-name = "ff._native"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

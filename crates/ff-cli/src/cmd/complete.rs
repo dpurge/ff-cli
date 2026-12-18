@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use clap::{Arg, Command, ValueEnum};
 
 use crate::catalog::Catalog;
-use crate::cli::command_tree;
+use crate::cli::{DocTypeArg, command_tree};
 use crate::config::resolve_data_paths;
 use crate::model::{Body, DefinitionKind, DocType};
 use crate::select::{Selection, entry_ids, section_ids};
@@ -299,7 +299,7 @@ impl<'a> Position<'a> {
     /// The document type typed as the TYPE positional, if it is a valid one.
     fn doc_type(&self) -> Option<DocType> {
         match self.typed_positional(DOC_TYPE_ARG) {
-            Some(typed) => DocType::from_str(typed, false).ok(),
+            Some(typed) => DocTypeArg::from_str(typed, false).ok().map(DocType::from),
             None => self.type_of_list_command(),
         }
     }

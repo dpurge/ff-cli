@@ -12,7 +12,7 @@ The body of a `.ff` document is the part after the header: the sections that sta
 
 ## Vocabulary and model lines
 
-Vocabulary example (`tests/fixtures/data/cmn-hans/demo-vocabulary-eng-latn.ff`):
+Vocabulary example (`crates/ff-cli/tests/fixtures/data/cmn-hans/demo-vocabulary-eng-latn.ff`):
 
 ```
 document: demo-hsk

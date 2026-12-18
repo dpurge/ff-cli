@@ -1,0 +1,15 @@
+[package]
+name = "ff-py"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+ff-core = { path = "../ff-core" }
+pyo3 = "0.30.1"
+serde.workspace = true
+serde_json.workspace = true

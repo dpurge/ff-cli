@@ -60,14 +60,14 @@ fn tag_diagnostics(catalog: &Catalog) -> Vec<Diagnostic> {
 /// The diagnostic for a tag that the grammar of `language` does not accept.
 fn tag_error_diagnostic(
     path: &Path,
-    line: u32,
+    line: Option<u32>,
     tag: &str,
     language: &str,
     error: &TagError,
 ) -> Diagnostic {
     Diagnostic::error(
         path,
-        Some(line),
+        line,
         error.kind.code(),
         format!("tag {{{tag}}} ({language}): {}", error.detail),
     )

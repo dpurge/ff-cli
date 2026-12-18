@@ -1,27 +1,20 @@
 use std::fmt;
 
-use clap::Args;
-
 use crate::catalog::{Catalog, Document};
 use crate::model::{DocType, Header, Section};
 
 /// Selects documents by header fields; every given option must match.
-#[derive(Debug, Default, Clone, Args)]
+#[derive(Debug, Default, Clone)]
 pub struct Selection {
     /// Document id (same as --document)
-    #[arg(value_name = "DOCUMENT", conflicts_with = "document")]
     pub id: Option<String>,
     /// Document id (same as the positional DOCUMENT)
-    #[arg(short = 'd', long)]
     pub document: Option<String>,
     /// Language code of the data
-    #[arg(short = 'l', long)]
     pub language: Option<String>,
     /// Language code of the translation (documents without a translation never match)
-    #[arg(short = 't', long)]
     pub translation: Option<String>,
     /// Script code of the data
-    #[arg(long)]
     pub script: Option<String>,
 }
 
@@ -74,16 +67,10 @@ impl Selection {
 }
 
 /// Selects sections of a document by id; no id means every section.
-#[derive(Debug, Default, Clone, Args)]
+#[derive(Debug, Default, Clone)]
 pub struct SectionArgs {
     /// Section id (repeatable, or comma-separated); sections keep file order and an id matches
     /// every section that has it
-    #[arg(
-        short = 's',
-        long = "section",
-        value_name = "ID",
-        value_delimiter = ','
-    )]
     pub ids: Vec<String>,
 }
 

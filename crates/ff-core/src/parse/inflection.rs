@@ -32,7 +32,7 @@ fn parse_entry(
 ) -> InflectionEntry {
     let mut entry = InflectionEntry {
         id: section.fence.id.clone(),
-        line: section.fence.line,
+        line: Some(section.fence.line),
         lemma: None,
         blocks: Vec::new(),
         forms: Vec::new(),
@@ -48,7 +48,7 @@ fn parse_entry(
             block_tags = tags.split_whitespace().collect::<Vec<_>>().join(" ");
             entry.blocks.push(TagBlock {
                 tags: block_tags.clone(),
-                line: raw.number,
+                line: Some(raw.number),
             });
         } else if entry.lemma.is_none() {
             entry.lemma = Some(parse_lemma(path, raw, text, diagnostics));
@@ -66,7 +66,7 @@ fn parse_entry(
     if entry.lemma.is_none() {
         diagnostics.push(Diagnostic::error(
             path,
-            Some(entry.line),
+            entry.line,
             "inflection-no-lemma",
             format!(
                 "entry \"{}\" has no lemma line; the first line of an entry is the word or phrase with its {{class}} tag",
@@ -87,7 +87,7 @@ fn parse_lemma(path: &Path, raw: &RawLine, text: &str, diagnostics: &mut Vec<Dia
         transcription: line.transcription,
         translations: line.translations,
         notes: line.notes,
-        line: raw.number,
+        line: Some(raw.number),
     }
 }
 
@@ -119,7 +119,7 @@ fn parse_form(
         block_tags: block_tags.to_string(),
         transcription: line.transcription,
         notes: line.notes,
-        line: raw.number,
+        line: Some(raw.number),
     }
 }
 
@@ -188,7 +188,7 @@ mod tests {
         let lemma = entry.lemma.unwrap();
         assert_eq!(
             (lemma.phrase.as_str(), lemma.tag.as_deref(), lemma.line),
-            ("gehen", Some("V"), 3)
+            ("gehen", Some("V"), Some(3))
         );
         assert_eq!(lemma.translations, ["iść"]);
         let blocks: Vec<_> = entry
@@ -196,7 +196,7 @@ mod tests {
             .iter()
             .map(|b| (b.tags.as_str(), b.line))
             .collect();
-        assert_eq!(blocks, [("ind pres", 4), ("", 8)]);
+        assert_eq!(blocks, [("ind pres", Some(4)), ("", Some(8))]);
         let forms: Vec<_> = entry
             .forms
             .iter()
@@ -212,9 +212,9 @@ mod tests {
         assert_eq!(
             forms,
             [
-                ("ich gehe", Some("1 sg"), "ind pres", 5),
-                ("du gehst", None, "ind pres", 7),
-                ("er geht", Some("3 sg"), "", 9),
+                ("ich gehe", Some("1 sg"), "ind pres", Some(5)),
+                ("du gehst", None, "ind pres", Some(7)),
+                ("er geht", Some("3 sg"), "", Some(9)),
             ]
         );
         assert_eq!(entry.forms[0].transcription.as_deref(), Some("ix"));

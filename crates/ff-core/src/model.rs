@@ -1,9 +1,9 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DocType {
     Vocabulary,
@@ -26,7 +26,7 @@ impl fmt::Display for DocType {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct LangScript {
     pub language: String,
     pub script: String,
@@ -123,18 +123,20 @@ pub struct HeaderLines {
     pub translation: LangScriptLines,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Header {
     pub document: String,
     #[serde(rename = "type")]
     pub doc_type: DocType,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub data: LangScript,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub translation: Option<LangScript>,
 }
 
 /// One vocabulary line: `phrase {grammar} [transcription] = tr1; tr2 (notes)`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct VocabularyEntry {
     pub phrase: String,
     pub grammar: Option<String>,
@@ -143,89 +145,96 @@ pub struct VocabularyEntry {
     pub translations: Vec<String>,
     /// The pieces, split on `;`, of a trailing `(...)` after the translations.
     pub notes: Vec<String>,
-    /// 1-based line number in the file.
-    pub line: u32,
+    /// 1-based line number in the file; `None` for an entry that was not read from a file.
+    #[serde(default)]
+    pub line: Option<u32>,
 }
 
 /// One model line: `phrase [transcription] = tr1; tr2 (notes)`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct ModelEntry {
     pub phrase: String,
     pub transcription: Option<String>,
     pub translations: Vec<String>,
     pub notes: Vec<String>,
-    /// 1-based line number in the file.
-    pub line: u32,
+    /// 1-based line number in the file; `None` for an entry that was not read from a file.
+    pub line: Option<u32>,
 }
 
 /// The lines under one `=== id ===` fence.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Section<T> {
     pub id: String,
-    /// 1-based line number of the fence.
-    pub line: u32,
+    /// 1-based line number of the fence; `None` for a section that was not read from a file.
+    #[serde(default)]
+    pub line: Option<u32>,
     pub items: Vec<T>,
 }
 
 /// A value and the 1-based line number in the file where it was found.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Located<T> {
     pub value: T,
-    pub line: u32,
+    #[serde(default)]
+    pub line: Option<u32>,
 }
 
 /// The body of a text section: an optional `# title` line, then plain lines. Lines are stored
 /// without indentation and trailing whitespace; blank lines are not stored.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Text {
     pub title: Option<Located<String>>,
     pub lines: Vec<Located<String>>,
 }
 
 /// A `text` section: one `Text` under an `=== id ===` fence.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct TextSection {
     pub id: String,
     /// 1-based line number of the fence.
-    pub line: u32,
+    #[serde(default)]
+    pub line: Option<u32>,
     pub text: Text,
 }
 
 /// What one speaker says: paragraphs of lines (a blank line separates paragraphs).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Turn {
     /// `None` for an anonymous turn (the header line `--:`).
     pub speaker: Option<String>,
     pub paragraphs: Vec<Vec<Located<String>>>,
     /// 1-based line number of the turn's header line.
-    pub line: u32,
+    #[serde(default)]
+    pub line: Option<u32>,
 }
 
 /// An element of a dialog: a speaker's turn, or a line outside any turn (narration).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
 pub enum DialogItem {
     Turn(Turn),
     Narration(Located<String>),
 }
 
 /// The body of a dialog section: an optional `# title` line, then items in document order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Dialog {
     pub title: Option<Located<String>>,
     pub items: Vec<DialogItem>,
 }
 
 /// A `dialog` section: one `Dialog` under an `=== id ===` fence.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct DialogSection {
     pub id: String,
     /// 1-based line number of the fence.
-    pub line: u32,
+    #[serde(default)]
+    pub line: Option<u32>,
     pub dialog: Dialog,
 }
 
 /// The lemma line of an inflection entry: `phrase {class and fixed values} [transcription] = translation (notes)`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Lemma {
     pub phrase: String,
     /// The text between `{` and `}`: the class tag and optional values.
@@ -234,18 +243,20 @@ pub struct Lemma {
     pub translations: Vec<String>,
     pub notes: Vec<String>,
     /// 1-based line number in the file.
-    pub line: u32,
+    #[serde(default)]
+    pub line: Option<u32>,
 }
 
 /// A `##` line: the value tags that stay active until the next `##` or `===` (empty when bare).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct TagBlock {
     pub tags: String,
-    pub line: u32,
+    #[serde(default)]
+    pub line: Option<u32>,
 }
 
 /// A form line: `form {line tags} [transcription] (notes)`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Form {
     pub text: String,
     /// The text between `{` and `}` of this line only.
@@ -255,15 +266,17 @@ pub struct Form {
     pub transcription: Option<String>,
     pub notes: Vec<String>,
     /// 1-based line number in the file.
-    pub line: u32,
+    #[serde(default)]
+    pub line: Option<u32>,
 }
 
 /// One word or phrase of an inflection table: the lemma line, the `##` blocks and the forms.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct InflectionEntry {
     pub id: String,
     /// 1-based line number of the fence.
-    pub line: u32,
+    #[serde(default)]
+    pub line: Option<u32>,
     /// `None` when the entry has no content line (reported by `ff check`).
     pub lemma: Option<Lemma>,
     pub blocks: Vec<TagBlock>,
@@ -280,6 +293,46 @@ pub enum Body {
 }
 
 impl Body {
+    /// The document type whose body this is.
+    pub fn doc_type(&self) -> DocType {
+        match self {
+            Body::Vocabulary(_) => DocType::Vocabulary,
+            Body::Model(_) => DocType::Model,
+            Body::Text(_) => DocType::Text,
+            Body::Dialog(_) => DocType::Dialog,
+            Body::Inflection(_) => DocType::Inflection,
+        }
+    }
+
+    /// The sections as a JSON array (the entries of an inflection document); line numbers are under
+    /// the key `line`. Python and other callers exchange documents in this form.
+    pub fn sections_to_json(&self) -> serde_json::Value {
+        let value = match self {
+            Body::Vocabulary(sections) => serde_json::to_value(sections),
+            Body::Model(sections) => serde_json::to_value(sections),
+            Body::Text(sections) => serde_json::to_value(sections),
+            Body::Dialog(sections) => serde_json::to_value(sections),
+            Body::Inflection(entries) => serde_json::to_value(entries),
+        };
+        // These types only hold strings, numbers and lists, which always serialize.
+        value.unwrap_or(serde_json::Value::Null)
+    }
+
+    /// The body of a `doc_type` document from the JSON array that `sections_to_json` produces
+    /// (`line` may be left out).
+    pub fn sections_from_json(
+        doc_type: DocType,
+        sections: serde_json::Value,
+    ) -> Result<Body, serde_json::Error> {
+        Ok(match doc_type {
+            DocType::Vocabulary => Body::Vocabulary(serde_json::from_value(sections)?),
+            DocType::Model => Body::Model(serde_json::from_value(sections)?),
+            DocType::Text => Body::Text(serde_json::from_value(sections)?),
+            DocType::Dialog => Body::Dialog(serde_json::from_value(sections)?),
+            DocType::Inflection => Body::Inflection(serde_json::from_value(sections)?),
+        })
+    }
+
     pub fn section_count(&self) -> usize {
         match self {
             Body::Vocabulary(sections) => sections.len(),

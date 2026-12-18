@@ -25,7 +25,7 @@ pub fn parse_dialog_sections(sections: &[RawSection]) -> Vec<DialogSection> {
         .iter()
         .map(|section| DialogSection {
             id: section.fence.id.clone(),
-            line: section.fence.line,
+            line: Some(section.fence.line),
             dialog: parse_dialog(section),
         })
         .collect()
@@ -61,7 +61,7 @@ impl DialogBuilder {
             self.open_turn = Some(Turn {
                 speaker,
                 paragraphs: Vec::new(),
-                line: raw.number,
+                line: Some(raw.number),
             });
         } else if is_indented(raw.text) && self.open_turn.is_some() {
             self.paragraph.push(located_trimmed(raw));
@@ -142,7 +142,7 @@ mod tests {
     fn located(value: &str, line: u32) -> Located<String> {
         Located {
             value: value.into(),
-            line,
+            line: Some(line),
         }
     }
 
@@ -158,7 +158,7 @@ mod tests {
                         .collect()
                 })
                 .collect(),
-            line,
+            line: Some(line),
         })
     }
 

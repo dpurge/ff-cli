@@ -68,7 +68,7 @@ pub fn parse_vocabulary(
             transcription: line.transcription,
             translations: line.translations,
             notes: line.notes,
-            line: number,
+            line: Some(number),
         }
     })
 }
@@ -82,7 +82,7 @@ pub fn parse_model(
         transcription: line.transcription,
         translations: line.translations,
         notes: line.notes,
-        line: number,
+        line: Some(number),
     })
 }
 
@@ -108,7 +108,7 @@ fn parse_sections<T>(
         }
         parsed_sections.push(Section {
             id: section.fence.id.clone(),
-            line: section.fence.line,
+            line: Some(section.fence.line),
             items,
         });
     }
@@ -541,7 +541,7 @@ mod tests {
         assert_eq!(parsed[0].id, "s1");
         assert_eq!(
             entries.iter().map(|entry| entry.line).collect::<Vec<_>>(),
-            [3, 5]
+            [Some(3), Some(5)]
         );
         assert_eq!(entries[0].grammar.as_deref(), Some("n"));
         assert_eq!(entries[1].translations, Vec::<String>::new());
@@ -563,7 +563,7 @@ mod tests {
         ]);
         let (parsed, diagnostics) = parse_vocabulary(Path::new("v.ff"), &raw);
         let lines: Vec<_> = parsed[0].items.iter().map(|entry| entry.line).collect();
-        assert_eq!(lines, [4, 6]);
+        assert_eq!(lines, [Some(4), Some(6)]);
         assert_eq!(
             rendered(&diagnostics),
             ["v.ff:6: warning[vocab-no-translation]: \"c\" has no \" = translation\""]
@@ -585,7 +585,7 @@ mod tests {
         let (parsed, diagnostics) = parse_model(Path::new("m.ff"), &raw);
         assert!(diagnostics.is_empty());
         assert_eq!(parsed[0].items.len(), 1);
-        assert_eq!(parsed[0].items[0].line, 3);
+        assert_eq!(parsed[0].items[0].line, Some(3));
     }
 
     #[test]
@@ -635,7 +635,7 @@ mod tests {
                 transcription: Some("shalom".into()),
                 translations: vec!["peace".into(), "hello".into()],
                 notes: vec!["greeting".into()],
-                line: 2,
+                line: Some(2),
             }]
         );
     }
@@ -684,6 +684,6 @@ mod tests {
         };
         assert_eq!(sections[0].items[0].translations, ["b"]);
         assert_eq!(sections[0].items[1].translations, ["d"]);
-        assert_eq!(sections[0].items[1].line, 8);
+        assert_eq!(sections[0].items[1].line, Some(8));
     }
 }
